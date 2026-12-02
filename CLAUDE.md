@@ -43,7 +43,7 @@ node scripts/ask-check.mjs  # live ask check against npm run dev (needs ANTHROPI
 
 ## Arranger API quirks
 
-Aggregation fields are `data__<field>`; SQON `fieldName` uses `data.<field>`; date fields filter as epoch ms and only support `stats`/`histogram`; `filters` and `filter_by_term` need a group (`{op:'and',content:[…]}`); `op:'not'` works; row paging past 10,000 needs `searchAfter`; sorted pages over ~1,000 rows can time out. Stored values may carry ontology ids (`"Alberta [GAZ:00002566]"`); `trimBrackets()` strips them.
+Aggregation fields are `data__<field>`; SQON `fieldName` uses `data.<field>` (except top-level fields such as `organization`, the study ID: bare name, listed in `TOP_LEVEL_FIELDS`); date fields filter as epoch ms and only support `stats`/`histogram`; `filters` and `filter_by_term` need a group (`{op:'and',content:[…]}`); `op:'not'` works; row paging past 10,000 needs `searchAfter`; sorted pages over ~1,000 rows can time out. Stored values may carry ontology ids (`"Alberta [GAZ:00002566]"`); `trimBrackets()` strips them.
 
 ## Data specification
 

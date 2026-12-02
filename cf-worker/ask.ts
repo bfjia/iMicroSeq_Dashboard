@@ -5,7 +5,7 @@ import {
   ASK_MODEL, ASK_EFFORT, ASK_MAX_TOKENS, ASK_MAX_CHARS, ASK_MAX_VALUES, ASK_TIMEOUT_MS,
   ASK_FIELDS, ASK_NAME_FIELDS, ASK_HAS_FIELDS, CLAUDE_API_URL, CLAUDE_API_VERSION, TURNSTILE_VERIFY_URL,
 } from '../public/js/config.js';
-import { bucketsQuery } from '../public/js/api.js';
+import { bucketsQuery, aggField } from '../public/js/api.js';
 import { trimBrackets, isNull } from '../public/js/rules.js';
 
 // Same text as VOCAB_QUERY in public/js/ask.js (a test checks), so page and Worker share one cached answer.
@@ -64,6 +64,7 @@ filters (one entry per field and exclude; the values in one entry mean any of th
 - Provinces and territories: full names (BC -> British Columbia, PEI -> Prince Edward Island).
 - geo_loc_name_site: a named sampling site, treatment plant, WWTP, lagoon or pump station ("the Banff site", "Iona Island plant"). geo_loc_name_city: a city or town ("samples from Calgary"). Copy the name as written, without words like "site" or "plant". If unsure, use geo_loc_name_city.
 - experimental_protocol_name: a named lab protocol or method publication.
+- organization: the study ID, a short code such as PHAC-NWMP or ON_QPCR_OWSC ("PHAC-NWMP data", "samples from the PHAC study"). It is not the collecting organisation (sample_collected_by_organisation_name).
 - exclude: true for "not", "except", "excluding", "other than".
 
 has
@@ -93,7 +94,7 @@ export function valueLines(aggs: Record<string, { buckets?: { key: string }[] }>
   return Object.entries(ASK_FIELDS).map(([field, label]) => {
     const seen = new Set();
     const values = [];
-    for (const b of aggs[`data__${field}`]?.buckets ?? []) {
+    for (const b of aggs[aggField(field)]?.buckets ?? []) {
       const v = trimBrackets(b.key);
       if (isNull(v) || seen.has(v.toLowerCase())) continue;
       seen.add(v.toLowerCase());
@@ -150,8 +151,8 @@ interface Usage { in?: number; out?: number; cacheRead?: number; cacheWrite?: nu
 export interface ClaudeResult { outcome: string; answer?: unknown; usage?: Usage; error?: string }
 
 // One Messages API call (plain fetch: no SDK, as the project adds no runtime dependencies).
-// outcome: ok | refusal | claude_busy (429/5xx: try later) | claude_error (bad key, spend limit reached, ...)
-// | claude_bad_reply | claude_unreachable.
+// outcome: ok | refusal | claude_busy (429/5xx: try later) | claude_error (bad key, spend limit reached, a
+// workspace rate limit of 0 for this model, ...) | claude_bad_reply | claude_unreachable.
 export async function callClaude(apiKey: string, system: string, user: string): Promise<ClaudeResult> {
   let res: Response;
   try {
@@ -175,8 +176,12 @@ export async function callClaude(apiKey: string, system: string, user: string): 
   const u = body?.usage || {};
   const usage = { in: u.input_tokens, out: u.output_tokens, cacheRead: u.cache_read_input_tokens, cacheWrite: u.cache_creation_input_tokens };
   if (!res.ok) {
-    const error = `${res.status} ${body?.error?.type ?? ''} ${body?.error?.message ?? ''}`.trim();
-    return { outcome: res.status === 429 || res.status >= 500 ? 'claude_busy' : 'claude_error', usage, error };
+    const message = String(body?.error?.message ?? '');
+    const error = `${res.status} ${body?.error?.type ?? ''} ${message}`.trim();
+    // A 429 from a limit set in the workspace ("the rate limit you configured", e.g. 0 for every model but
+    // Haiku) won't pass by waiting, so it counts as an error, not as busy.
+    const busy = (res.status === 429 && !/you configured/i.test(message)) || res.status >= 500;
+    return { outcome: busy ? 'claude_busy' : 'claude_error', usage, error };
   }
   if (body?.stop_reason === 'refusal') return { outcome: 'refusal', usage, answer: reject('unclear') };
   const text = body?.content?.find((b: { type: string }) => b.type === 'text')?.text;

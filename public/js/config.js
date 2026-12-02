@@ -19,6 +19,10 @@ export const SLOW_MESSAGE = 'Fetching data still, please wait…';
 // Date field used for every time axis.
 export const DATE_FIELD = 'sample_collection_start_date';
 
+// Fields at the top of each portal record, not under data: filters and aggregations use the bare name.
+// organization holds the study ID ("PHAC-NWMP").
+export const TOP_LEVEL_FIELDS = ['organization'];
+
 // A site is "active" if it has a sample collected within this many days.
 export const ACTIVE_DAYS = 365;
 // Site menus (viral loads, and Add a site on the beta page): added to sites with no RT-PCR viral load data within ACTIVE_DAYS.
@@ -165,6 +169,7 @@ export const ASK_TIMEOUT_MS = 20000;
 export const ASK_FIELDS = {
   organism: 'Organism',
   geo_loc_name_state_province_territory: 'Province/Territory',
+  organization: 'Study ID', // top level (TOP_LEVEL_FIELDS)
   populated_area_type: 'Urban or rural',
   environmental_site: 'Environmental site',
   environmental_material: 'Environmental material',
@@ -231,6 +236,7 @@ export const ASK_EXAMPLES = [
   'SARS-CoV-2 samples from the Banff site in Alberta',
   'Flu samples from Nova Scotia in 2025',
   'Hospital and long-term care samples in Ontario',
+  'PHAC-NWMP samples from Manitoba',
   'Samples with pH data',
   'Show me data from soil',
 ];

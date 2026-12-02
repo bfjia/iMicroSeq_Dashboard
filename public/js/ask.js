@@ -7,7 +7,7 @@ import {
   ASK_API, ASK_FIELDS, ASK_NAME_FIELDS, ASK_HAS_FIELDS, ASK_ID_FIELDS, ASK_POPULATION_FIELD, ASK_EXAMPLES,
   ASK_MAX_CHARS, NULL_TERMS, DATE_FIELD, TURNSTILE_SCRIPT_URL,
 } from './config.js';
-import { gql, and, or, not, isIn, portalUrl, bucketsQuery } from './api.js';
+import { gql, and, or, not, isIn, portalUrl, bucketsQuery, aggField, sqonField } from './api.js';
 import { trimBrackets, isNull } from './rules.js';
 import { fmt, SPINNER, setFooter } from './charts.js';
 
@@ -53,7 +53,7 @@ export function vocabFrom(aggs) {
   const nulls = new Set(NULL_TERMS);
   for (const f of [...Object.keys(ASK_FIELDS), ...Object.keys(ASK_NAME_FIELDS)]) {
     vocab[f] = [];
-    for (const b of aggs[`data__${f}`]?.buckets ?? []) {
+    for (const b of aggs[aggField(f)]?.buckets ?? []) {
       if (isNull(b.key)) nulls.add(b.key);
       else vocab[f].push({ key: b.key, label: trimBrackets(b.key), count: b.doc_count });
     }
@@ -176,8 +176,8 @@ export function buildSqon(chips) {
     } else if (c.kind === 'has') {
       rest.push(c.missing ? isIn(c.field, c.keys) : not(isIn(c.field, c.keys)));
     } else if (c.kind === 'range') {
-      if (c.min != null) rest.push({ op: '>=', content: { fieldName: `data.${c.field}`, value: c.min } });
-      if (c.max != null) rest.push({ op: '<', content: { fieldName: `data.${c.field}`, value: c.max } });
+      if (c.min != null) rest.push({ op: '>=', content: { fieldName: sqonField(c.field), value: c.min } });
+      if (c.max != null) rest.push({ op: '<', content: { fieldName: sqonField(c.field), value: c.max } });
     } else if (c.kind === 'id') {
       ids.push(isIn(c.field, c.keys));
     }
@@ -298,12 +298,17 @@ async function draw() {
   const el = document.getElementById('ask-result');
   const { chips, misses, notes } = view;
   const chip = (c, i) => `<span class="beta-chip">${esc(c.text)}<button type="button" class="beta-chip-remove" data-remove="${i}" aria-label="Remove ${esc(c.text)}">×</button></span>`;
-  const missHtml = misses.map((m, i) => {
-    const offer = vocabulary ? suggestions(vocabulary.vocab, m) : [];
-    const pills = offer.map((s) => `<button type="button" class="ask-pill" data-miss="${i}" data-field="${esc(m.field)}" data-label="${esc(s.label)}">+ ${esc(s.label)}</button>`).join('');
-    const lead = offer.length ? (ASK_FIELDS[m.field] ? ' The portal has:' : ' Did you mean:') : '';
-    return `<div class="ask-miss"><p>${esc(missText(m))}${lead}</p>${pills ? `<div class="beta-chips">${pills}</div>` : ''}</div>`;
+  // Words not found: the ones with suggestions go in a "Suggested filters" box, the rest are plain lines.
+  const offers = misses.map((m) => (vocabulary ? suggestions(vocabulary.vocab, m) : []));
+  const plain = misses.filter((m, i) => !offers[i].length).map((m) => `<p class="ask-message">${esc(missText(m))}</p>`).join('');
+  const suggested = misses.map((m, i) => {
+    if (!offers[i].length) return '';
+    const pills = offers[i].map((s) => `<button type="button" class="ask-pill" data-miss="${i}" data-field="${esc(m.field)}" data-label="${esc(s.label)}">+ ${esc(s.label)}</button>`).join('');
+    const lead = ASK_FIELDS[m.field] ? 'The portal has:' : 'Did you mean:';
+    return `<div class="ask-miss"><p>${esc(missText(m))} ${lead}</p><div class="beta-chips">${pills}</div></div>`;
   }).join('');
+  const missHtml = plain + (suggested
+    ? `<section class="ask-suggest"><h2 class="ask-section-title">Suggested filters</h2>${suggested}</section>` : '');
   const sqon = buildSqon(chips);
   const pop = chips.some((c) => c.field === ASK_POPULATION_FIELD);
   el.innerHTML = `${chips.length ? `<div class="beta-chips ask-chips">${chips.map(chip).join('')}</div>` : ''}

@@ -6,6 +6,7 @@ import * as worker from '../cf-worker/ask.ts';
 import {
   VOCAB_QUERY, norm, vocabFrom, matchValues, resolve, buildSqon, idQuery, idChips, suggestions, missText, chipFor,
 } from '../public/js/ask.js';
+import { aggField } from '../public/js/api.js';
 import { ASK_FIELDS, ASK_NAME_FIELDS, ASK_MAX_VALUES, ASK_MAX_CHARS, ASK_MODEL, DATE_FIELD, ASK_POPULATION_FIELD } from '../public/js/config.js';
 
 const b = (key, doc_count = 1) => ({ key, doc_count });
@@ -17,6 +18,7 @@ const AGGS = {
   data__gene_symbol_1: { buckets: [b('N', 10), b('E', 5)] },
   data__geo_loc_name_site: { buckets: [b('Banff WWTP', 1758), b('BANFF WWTP', 2), b('Humber WWTP: City of Toronto WWTP', 30), b('Highland Creek Treatment Plant: Highland Creek Treatment Plant', 20)] },
   data__geo_loc_name_city: { buckets: [b('Banff', 1758), b('Toronto', 50)] },
+  organization: { buckets: [b('ON_QPCR_OWSC', 149010), b('PHAC-NWMP', 52105)] },
 };
 const V = vocabFrom(AGGS);
 const answer = (a) => ({ ok: true, reason: 'none', filters: [], has: [], date_from: '', date_to: '', population_min: null, population_max: null, ids: [], notes: [], ...a });
@@ -25,7 +27,8 @@ const answer = (a) => ({ ok: true, reason: 'none', filters: [], has: [], date_fr
 
 test('page and Worker send the same field-values query (one cached answer)', () => {
   assert.equal(worker.VOCAB_QUERY, VOCAB_QUERY);
-  for (const f of [...Object.keys(ASK_FIELDS), ...Object.keys(ASK_NAME_FIELDS)]) assert.match(VOCAB_QUERY, new RegExp(`data__${f} \\{`));
+  for (const f of [...Object.keys(ASK_FIELDS), ...Object.keys(ASK_NAME_FIELDS)]) assert.match(VOCAB_QUERY, new RegExp(` ${aggField(f)} \\{`));
+  assert.match(VOCAB_QUERY, / organization \{ buckets/, 'study ID is top level: no data__ prefix');
 });
 
 test('schema: every object closed and fully required; fields limited to the configured ones', () => {
@@ -48,6 +51,7 @@ test('prompt: live values without ontology ids, null terms or repeats; names and
   assert.match(p, /- organism \(Organism\): Severe acute respiratory syndrome coronavirus 2 \| Influenza A virus \| Influenza B virus\n/);
   assert.match(p, /- geo_loc_name_state_province_territory \(Province\/Territory\): Alberta \| Ontario\n/);
   assert.match(p, /- viral_lineage \(Viral lineage\): \(no values yet\)/);
+  assert.match(p, /- organization \(Study ID\): ON_QPCR_OWSC \| PHAC-NWMP\n/);
   assert.doesNotMatch(p, /Not Applicable|__missing__|\[GAZ/);
   assert.match(p, /geo_loc_name_site \(Site\)/);
   assert.match(p, /ph_measurement_value \(pH\)/);
@@ -93,6 +97,7 @@ test('callClaude: refusal, spend limit, overload, bad reply, network failure', a
     [reply(400, { type: 'error', error: { type: 'invalid_request_error', message: 'You have reached your specified workspace API usage limits' } }), 'claude_error'],
     [reply(529, { type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } }), 'claude_busy'],
     [reply(429, { type: 'error', error: { type: 'rate_limit_error', message: 'slow down' } }), 'claude_busy'],
+    [reply(429, { type: 'error', error: { type: 'rate_limit_error', message: 'This request would exceed the rate limit you configured in workspace imicroseq of 0 input tokens per minute.' } }), 'claude_error'],
     [reply(200, { stop_reason: 'max_tokens', content: [{ type: 'text', text: '{"ok":' }] }), 'claude_bad_reply'],
     [async () => { throw new Error('offline'); }, 'claude_unreachable'],
   ];
@@ -213,4 +218,12 @@ test('idQuery and idChips: one filtered block per ID field; matches become chips
 test('suggestions for names: names sharing a word with the miss, largest first', () => {
   assert.deepEqual(suggestions(V.vocab, { field: 'geo_loc_name_site', word: 'Highland plant' }).map((s) => s.label), ['Highland Creek Treatment Plant: Highland Creek Treatment Plant']);
   assert.deepEqual(suggestions(V.vocab, { field: 'geo_loc_name_site', word: 'zz' }), []);
+});
+
+test('study ID (top-level organization field): matched, chip, bare field name in the SQON', () => {
+  const { chips, misses } = resolve(answer({ filters: [{ field: 'organization', values: ['phac-nwmp'], exclude: false }] }), V);
+  assert.deepEqual(misses, []);
+  assert.deepEqual(chips.map((c) => c.text), ['Study ID: PHAC-NWMP']);
+  assert.deepEqual(buildSqon(chips), { op: 'and', content: [{ op: 'in', content: { fieldName: 'organization', value: ['PHAC-NWMP'] } }] });
+  assert.deepEqual(resolve(answer({ filters: [{ field: 'organization', values: ['PHAC'], exclude: false }] }), V).chips.map((c) => c.text), ['Study ID: PHAC-NWMP']);
 });

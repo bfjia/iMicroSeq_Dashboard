@@ -1,6 +1,6 @@
 // Live check of the ask page: sends about 30 questions through the local Worker to Claude, then shows what the
 // page would show (chips, words not found, sample count) and whether the answer meets the expectation.
-// Costs money: 30 Claude Haiku calls, about $0.004 (answers are cached for the day, so a rerun is free).
+// Costs money: 32 Claude Haiku calls, about $0.004 (answers are cached for the day, so a rerun is free).
 // Needs `npm run dev` running with ANTHROPIC_API_KEY and the Turnstile test keys in .dev.vars (docs/SOP.md, section 10).
 // Usage: node scripts/ask-check.mjs [base URL, default http://localhost:8787] [only questions containing this text]
 import { VOCAB_QUERY, vocabFrom, resolve, buildSqon, idQuery, idChips, missText } from '../public/js/ask.js';
@@ -49,6 +49,8 @@ const CASES = [
   ['grab samples in Quebec', (a) => ok(a) && (f(a, 'collection_method', 'Grab') || f(a, 'collection_device', 'Grab')) && f(a, PROV, 'Quebec')],
   ['rural samples', (a) => ok(a) && f(a, 'populated_area_type', 'Rural')],
   ['samples without GPS coordinates', (a) => ok(a) && has(a, 'geo_loc_latitude', true)],
+  ['PHAC-NWMP samples from Manitoba', (a) => ok(a) && f(a, 'organization', 'PHAC-NWMP') && f(a, PROV, 'Manitoba')],
+  ['influenza data in the ON_QPCR_OWSC study', (a) => ok(a) && f(a, 'organization', 'ON_QPCR_OWSC') && f(a, 'organism', 'Influenza')],
   ['Banff or Canmore', (a) => ok(a) && ['geo_loc_name_city', 'geo_loc_name_site'].some((x) => f(a, x, 'Banff')) && ['geo_loc_name_city', 'geo_loc_name_site'].some((x) => f(a, x, 'Canmore'))],
 ];
 

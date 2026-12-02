@@ -148,7 +148,7 @@ In `public/js/config.js`. Then preview (section 2), `npm test`, publish (section
 | Build fails in `build-viral-loads` | Portal API changed, or row count mismatch | Retry once. If it repeats, send the log to the developer. The site keeps the last good data. |
 | Build fails at the deploy step | Worker name or domain | The Worker name must equal `name` in `wrangler.toml`; `bfjia.net` must be in this Cloudflare account |
 | Numbers look odd | Data issue | Compare with the [data portal](https://portal-ui.imicroseq-dataportal.ca/explorer/environmental) |
-| Find samples says "unavailable" | A secret is missing, the key was deleted, or this month's $5 is spent | The Worker, Logs, search `ask`: `not_configured` = a secret is missing (section 10, step 3); `claude_error` with "usage limits" = the spend limit was reached (raise it or wait for next month); with "authentication" = the key is wrong or deleted (section 10, step 1) |
+| Find samples says "unavailable" | A secret is missing, the key was deleted, or this month's $5 is spent | The Worker, Logs, search `ask`: `not_configured` = a secret is missing (section 10, step 3); `claude_error` with "usage limits" = the spend limit was reached (raise it or wait for next month); with "authentication" = the key is wrong or deleted (section 10, step 1); with "rate limit you configured" = `ASK_MODEL` is a model blocked in the workspace (section 10, step 1.5) |
 | Find samples says "Couldn't confirm you're not a bot" | Turnstile keys don't belong to the widget, or the site's address is not on the widget | Section 10, steps 2 and 3. Logs show `turnstile_failed` |
 | Find samples says "Too many questions at once" | The rate limit rule (section 10, step 4) | Wait 10 seconds |
 | Local 404 on a new file | Server started before the file existed | Ctrl+C, `npm run dev` |
@@ -162,7 +162,7 @@ In `public/js/config.js`. Then preview (section 2), `npm test`, publish (section
 | CARTO key | `<fill in: who owns the CARTO account>` |
 | Cloudflare app on GitHub | GitHub, Settings, Applications, Cloudflare Workers and Pages: which repos it can read |
 | Secrets | `CARTO_API_KEY`, `DEPLOY_HOOK_URL`, `ANTHROPIC_API_KEY`, `TURNSTILE_SECRET_KEY`, `TURNSTILE_SITE_KEY` (all on the Worker). Rotate when someone leaves (sections 5 and 10). |
-| Claude Console (Anthropic) | Organization members, at `https://platform.claude.com`; the workspace `imicroseq-ask` holds the Find samples key and its spend limit |
+| Claude Console (Anthropic) | Organization members, at `https://platform.claude.com`; the workspace `imicroseq` holds the Find samples key and its spend limit |
 
 Contacts: data portal `<fill in: data portal contact>`; Cloudflare account owner `<fill in>`; key rotation `<fill in>`.
 
@@ -201,9 +201,10 @@ Cost (measured Dec 2026): about $0.00015 per question when questions come within
 
 1. **Anthropic key with a spend limit.**
    1. Sign in to the Claude Console at `https://platform.claude.com/login` (the organization needs billing set up: credits or a payment method). Only an organization admin can create workspaces.
-   2. Open `https://platform.claude.com/settings/workspaces`, click Create workspace, name it `imicroseq-ask`, click Create workspace.
-   3. Monthly spend limit of `5` (USD). Open `https://platform.claude.com/settings/spend-limits`, under Workspace limits pick `imicroseq-ask` in the dropdown, click Set limit next to Monthly spend limit. If that page has no workspace dropdown: on the Workspaces page click `imicroseq-ask`, then Spend limits in the panel that opens, then Change limit under Monthly limit.
-   4. Open `https://platform.claude.com/settings/keys`, pick `imicroseq-ask` in the Workspace dropdown first (a key can't be moved to another workspace later), click Create key, name it `imicroseq-dashboard-staging`, click Create key. Copy the key (it starts with `sk-ant-` and is shown only once) into your password manager.
+   2. Open `https://platform.claude.com/settings/workspaces`, click Create workspace, name it `imicroseq`, click Create workspace.
+   3. Monthly spend limit of `5` (USD). Open `https://platform.claude.com/settings/spend-limits`, under Workspace limits pick `imicroseq` in the dropdown, click Set limit next to Monthly spend limit. If that page has no workspace dropdown: on the Workspaces page click `imicroseq`, then Spend limits in the panel that opens, then Change limit under Monthly limit.
+   4. Open `https://platform.claude.com/settings/keys`, pick `imicroseq` in the Workspace dropdown first (a key can't be moved to another workspace later), click Create key, name it `imicroseq-dashboard-staging`, click Create key. Copy the key (it starts with `sk-ant-` and is shown only once) into your password manager.
+   5. Only Haiku: open `https://platform.claude.com/usage/limits`, pick `imicroseq` in the Workspace dropdown, click Edit next to each model except Claude Haiku 5.5 and set its input tokens per minute to `0`. Any other model then refuses this key (the Worker logs `claude_error` with "rate limit you configured"), so a leaked key or a changed `ASK_MODEL` can only ever run Haiku.
 2. **Bot check (Turnstile).**
    1. Cloudflare dashboard, account home, Turnstile (left menu; it may be under Application security), Add widget.
    2. Widget name `imicroseq-ask`. Hostnames: add `imicroseq-dashboard.bfjia.net` and `dashboard.imicroseq-dataportal.ca`. Widget mode: **Managed**. Pre-clearance: No. Create.
@@ -221,7 +222,7 @@ Cost (measured Dec 2026): about $0.00015 per question when questions come within
    The free plan allows one rate limiting rule per domain.
 5. **Check** (after the change is live on staging, section 3). Open `https://imicroseq-dashboard.bfjia.net/ask` and click an example. Chips, a sample count and "Open in the data portal" appear. Then the Worker, Logs: a line with `"ask"` and `"outcome":"ok"`.
 
-Production (section 9): repeat step 1.4 (a second key named `imicroseq-dashboard-production`, same workspace and limit), step 3 with `--env production`, and step 4 in the `imicroseq-dataportal.ca` domain. The Turnstile widget already lists the production address.
+Production (section 9): repeat step 1.4 (a second key named `imicroseq-dashboard-production`, same workspace, limits and model block), step 3 with `--env production`, and step 4 in the `imicroseq-dataportal.ca` domain. The Turnstile widget already lists the production address.
 
 ### Run it locally
 
@@ -235,12 +236,12 @@ TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
 
 The two Turnstile values are Cloudflare's public test keys (always pass, nothing shown). Local questions use the same Anthropic key and spend limit.
 
-**Live check** (about $0.004 per run; the same questions are free again the rest of the day): with `npm run dev` running, `node scripts/ask-check.mjs`. It prints each question, Claude's answer, what the page shows, and "N of 30 met the expectation". Run it after changing `ASK_FIELDS`, `ASK_MODEL` or the prompt in `cf-worker/ask.ts`.
+**Live check** (about $0.004 per run; the same questions are free again the rest of the day): with `npm run dev` running, `node scripts/ask-check.mjs`. It prints each question, Claude's answer, what the page shows, and "N of 32 met the expectation". Run it after changing `ASK_FIELDS`, `ASK_MODEL` or the prompt in `cf-worker/ask.ts`.
 
 ### Watch, change, turn off
 
 - **Questions asked:** the Worker, Logs, search `ask`. One line per question: the question, `outcome`, Claude's `answer`, tokens `in` and `out`. Kept 7 days. `cached` = answered from the cache (free).
-- **Spend:** the Claude Console's usage and cost pages, for the workspace `imicroseq-ask`. Expect cents per month.
-- **Turn it off at once:** `https://platform.claude.com/settings/keys`, Workspace `imicroseq-ask`, disable or delete the key. The page says "unavailable"; the rest of the site is unaffected. To turn it back on: a new key, step 1.4 and step 3.1.
+- **Spend:** the Claude Console's usage and cost pages, for the workspace `imicroseq`. Expect cents per month.
+- **Turn it off at once:** `https://platform.claude.com/settings/keys`, Workspace `imicroseq`, disable or delete the key. The page says "unavailable"; the rest of the site is unaffected. To turn it back on: a new key, step 1.4 and step 3.1.
 - **Rotate the key:** create a new key (step 1.4), store it (step 3.1), then delete the old key.
 - **Remove the page entirely:** revert its commit on `dev` (`git revert <commit>`) and publish (section 3); delete the secrets (`npx wrangler secret delete ANTHROPIC_API_KEY --env=""`, and the same for `TURNSTILE_SECRET_KEY` and `TURNSTILE_SITE_KEY`); delete the rate limit rule, the Turnstile widget and the Anthropic key.
