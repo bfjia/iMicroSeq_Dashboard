@@ -126,6 +126,11 @@ export async function aliasedMany(list, inner, size = 80) {
   return Object.assign({}, ...(await Promise.all(parts)));
 }
 
+// Every stored value and its count, for each field, in one query (aggregations data__<field> buckets).
+// The ask page and the Worker send the same text, so they share the Worker's cache.
+export const bucketsQuery = (fields) =>
+  `{ analysis { aggregations { ${fields.map((f) => `data__${f} { buckets(max: 5000) { key doc_count } }`).join(' ')} } } }`;
+
 // Every portal field: { field: { name, type: 'keyword' | 'long' | 'date' | ..., isArray } }.
 export function fieldList() {
   return gql('{ analysis { configs { extended } } }').then((d) => Object.fromEntries(

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Find samples – iMicroSeq</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="js/ask.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="header-logo-area">
+        <div class="header-logo-panel">
+          <a href="https://imicroseq-dataportal.ca/"><img src="img/imicroseq-logo.png" alt="iMicroSeq Data Portal" class="header-logo-img" /></a>
+        </div>
+      </div>
+      <nav class="header-nav" aria-label="Main">
+        <span class="header-poc-notice">This dashboard is for proof-of-concept demonstration purposes only.</span>
+        <a href="./" class="header-link">At a Glance</a>
+        <a href="dashboard.html" class="header-link">Interactive Dashboard</a>
+        <a href="https://portal-ui.imicroseq-dataportal.ca/explorer/environmental" class="header-link">Data Portal ↗</a>
+      </nav>
+    </header>
+
+    <main class="page">
+      <header class="page-title">
+        <h1 class="page-title-text">Find samples</h1>
+        <p class="page-title-subtext">Describe the samples you want and get a link to them in the data portal. Proof of concept, not linked from any page.</p>
+      </header>
+
+      <!-- Question box and results (markup filled by public/js/ask.js) -->
+      <section class="panel ask-panel">
+        <form id="ask-form" class="ask-form" autocomplete="off">
+          <label for="ask-q" class="ask-label">What samples are you looking for?</label>
+          <div class="ask-row">
+            <input id="ask-q" class="ask-input" type="text" required placeholder="e.g. SARS-CoV-2 samples from the Banff site in Alberta" />
+            <button id="ask-submit" type="submit" class="primary-cta">Find samples</button>
+          </div>
+        </form>
+        <div id="ask-examples" class="beta-chips ask-examples"></div>
+        <div id="ask-turnstile" class="ask-turnstile"></div>
+        <div id="ask-result" class="ask-result" aria-live="polite"></div>
+        <p class="ask-notice">
+          Your question is sent to Anthropic's Claude API to build the filter, and kept in this site's logs for up to 7 days.
+          Don't enter personal information. This search only builds filters; it doesn't chat or analyse data.
+        </p>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>Data: <a href="https://imicroseq-dataportal.ca/">Canadian iMicroSeq Data Portal</a>.</p>
+      <p>
+        Data is fetched live for all except for the viral load graph, however it is cached by up to 1 hour<span id="footer-fetched"></span>.
+        Viral loads data refreshed every Monday and Thursday, current data is from <span id="footer-viral-asof"><span class="spinner spinner-small" role="status" aria-label="Loading"></span></span>.
+      </p>
+      <p><a id="footer-help" href="#">How to use this dashboard</a> · <a id="footer-source" href="#">Source code on GitHub</a></p>
+    </footer>
+  </body>
+</html>

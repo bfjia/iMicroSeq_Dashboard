@@ -150,6 +150,95 @@ export const MAP_VIRAL_MIN_SAMPLES = 10;
 // Map: every site also links to its records in the portal explorer (?filters=<SQON>).
 export const PORTAL_EXPLORER_URL = 'https://imicroseq-dataportal.ca/explorer/environmental';
 
+// ─── Ask page (ask.html, at /ask, linked from no page) ───────────────────────
+// A question becomes portal filters: the Worker (POST /api/ask) asks Claude, the page matches the words to
+// stored values and links to the portal explorer. See docs/ARCHITECTURE.md, "Ask page".
+export const ASK_API = '/api/ask';
+export const ASK_MODEL = 'claude-haiku-5-5';
+export const ASK_EFFORT = 'low'; // low | medium | high (thinking is off, so no xhigh/max)
+export const ASK_MAX_TOKENS = 800; // longest answer Claude may write (an answer is ~100-300 tokens)
+export const ASK_MAX_CHARS = 200; // longest question
+export const ASK_MAX_VALUES = 40; // values per field sent to Claude (most samples first)
+export const ASK_CACHE_SECONDS = 3600; // same question on the same day -> cached answer, no Claude call
+export const ASK_TIMEOUT_MS = 20000;
+// Fields Claude can filter on. Their live values go in the prompt, so keep each to a few dozen values.
+export const ASK_FIELDS = {
+  organism: 'Organism',
+  geo_loc_name_state_province_territory: 'Province/Territory',
+  populated_area_type: 'Urban or rural',
+  environmental_site: 'Environmental site',
+  environmental_material: 'Environmental material',
+  environmental_material_properties: 'Material properties',
+  proximal_environmental_site: 'Nearby environmental site',
+  purpose_of_sampling: 'Purpose of sampling',
+  collection_device: 'Collection device',
+  collection_method: 'Collection method',
+  specimen_processing: 'Specimen processing',
+  presampling_activity: 'Presampling activity',
+  assay_type: 'Assay type',
+  taxonomic_identification_process: 'Taxonomic identification process',
+  assay_target_name_1: 'Assay target (target 1)',
+  gene_symbol_1: 'Gene symbol (target 1)',
+  diagnostic_target_presence_1: 'Target detected (target 1)',
+  diagnostic_measurement_unit_1: 'Measurement unit (target 1)',
+  sample_collected_by_organisation_name: 'Collecting organisation',
+  data_steward_contact_name: 'Data steward',
+  sample_collection_project_name: 'Sample collection project',
+  sequenced_by_organisation_name: 'Sequenced by',
+  sequencing_instrument: 'Sequencing instrument',
+  purpose_of_sequencing: 'Purpose of sequencing',
+  viral_lineage: 'Viral lineage',
+  nucleic_acid_extraction_kit: 'Nucleic acid extraction kit',
+  available_data_types: 'Available data types',
+  experimental_specimen_role_type: 'Specimen role',
+};
+// Fields with too many values for the prompt: Claude copies the words, the page matches them.
+export const ASK_NAME_FIELDS = {
+  geo_loc_name_site: 'Site',
+  geo_loc_name_city: 'City',
+  experimental_protocol_name: 'Protocol',
+};
+// "Samples with pH data": fields that can be asked for as present or missing (any field above can too).
+export const ASK_HAS_FIELDS = {
+  ph_measurement_value: 'pH',
+  turbidity_measurement_value: 'Turbidity',
+  conductivity_measurement_value: 'Conductivity',
+  dissolved_oxygen_measurement_value: 'Dissolved oxygen',
+  salinity_measurement_value: 'Salinity',
+  total_suspended_solids_tss_measurement_value: 'Total suspended solids',
+  total_daily_flow_rate_measurement_value: 'Daily flow rate',
+  diagnostic_measurement_value_1: 'Measurement value (target 1)',
+  genome_sequence_file_name: 'Sequence file',
+  insdc_sequence_read_accession: 'Sequence read accession',
+  geo_loc_latitude: 'GPS coordinates',
+  water_catchment_area_human_population_measurement_value: 'Catchment population',
+};
+// IDs and accession numbers, matched exactly (as typed, upper case or lower case).
+export const ASK_ID_FIELDS = {
+  specimen_collector_sample_id: 'Sample ID',
+  sampling_site_id: 'Sampling site ID',
+  sampling_event_id: 'Sampling event ID',
+  library_id: 'Library ID',
+  insdc_sample_accession: 'BioSample accession',
+  insdc_sequence_read_accession: 'Sequence read accession',
+  insdc_project_accession: 'BioProject accession',
+  genome_sequence_file_name: 'Sequence file',
+};
+// Number field for "sites serving over 100,000 people" (empty in the portal as of Dec 2026; the page says so).
+export const ASK_POPULATION_FIELD = 'water_catchment_area_human_population_measurement_value';
+// Example questions shown under the box (click to ask).
+export const ASK_EXAMPLES = [
+  'SARS-CoV-2 samples from the Banff site in Alberta',
+  'Flu samples from Nova Scotia in 2025',
+  'Hospital and long-term care samples in Ontario',
+  'Samples with pH data',
+  'Show me data from soil',
+];
+export const CLAUDE_API_URL = 'https://api.anthropic.com/v1/messages';
+export const CLAUDE_API_VERSION = '2026-10-21';
+export const TURNSTILE_SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+export const TURNSTILE_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
+
 // Link behind "How to use this dashboard" in the footer.
 export const HELP_URL = 'https://github.com/brinkmanlab/iMicroSeqDataPortal_Dashboard/blob/main/docs/SOP.md#4-using-the-dashboard';
 // Link behind "Source code on GitHub" in the footer.

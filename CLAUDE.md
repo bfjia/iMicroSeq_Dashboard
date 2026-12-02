@@ -5,6 +5,7 @@ Proof-of-concept dashboard for the [Canadian iMicroSeq Data Portal](https://imic
 ## Hard constraints
 
 - Hosting is **Cloudflare Workers free tier**. No paid features (KV/D1/R2 not used; Cache API only).
+- The ask page is the only paid call: Claude Haiku through the Worker, capped by a $5/month Anthropic workspace spend limit, behind Turnstile and a WAF rate limit (docs/SOP.md, section 10).
 - Data is fetched **live** from the portal GraphQL API wherever possible. Only viral loads are precomputed (Cloudflare Workers Builds, on push to main and on Mondays and Thursdays via the Worker cron and a deploy hook), because measurement values are text and can't be aggregated by the API.
 - No domain names in code: all paths are relative. Domains live only in `wrangler.toml`.
 - Keep every existing disclaimer text on the pages word-for-word.
@@ -14,7 +15,8 @@ Proof-of-concept dashboard for the [Canadian iMicroSeq Data Portal](https://imic
 
 | Path | Purpose |
 |---|---|
-| `cf-worker/index.ts` | Worker: `POST /api/graphql` cached proxy, `/tiles/...` CARTO proxy, cron (Mon, Thu) that calls `DEPLOY_HOOK_URL`; all else static |
+| `cf-worker/index.ts` | Worker: `POST /api/graphql` cached proxy, `/api/ask` (ask page), `/tiles/...` CARTO proxy, cron (Mon, Thu) that calls `DEPLOY_HOOK_URL`; all else static |
+| `cf-worker/ask.ts` | Ask page, Worker half: Claude prompt, answer schema, Claude and Turnstile calls |
 | `public/js/config.js` | Every tunable (fields, labels, colours, thresholds, API URLs) |
 | `public/js/rules.js` | Data rules shared by browser and scheduled build |
 | `public/js/api.js` | `gql()` (proxy; also direct if the proxy fails or is slow), SQON helpers, `aliased()`/`aliasedMany()` multi-block queries, `fieldList()` |
@@ -23,6 +25,8 @@ Proof-of-concept dashboard for the [Canadian iMicroSeq Data Portal](https://imic
 | `public/js/dashboard.js`, `public/js/viral.js` | Interactive Dashboard page |
 | `public/qa.html`, `public/js/qa.js` | Data quality checks page (not in the menu; linked from the dashboard footer) |
 | `public/beta.html`, `public/js/beta.js` | Beta charts not ready for the public, at `/beta` (linked from no page) |
+| `public/ask.html`, `public/js/ask.js` | Ask page (proof of concept) at `/ask`, linked from no page: a question becomes portal filters via Claude Haiku |
+| `scripts/ask-check.mjs` | Live check of the ask page's answers (~30 Claude calls, costs cents) |
 | `scripts/build-viral-loads.mjs` | Nightly build of `public/data/viral/` (gitignored) |
 | `test/` | `node:test` unit tests, including a docs path check |
 
@@ -34,6 +38,7 @@ npm test
 npm run build:data   # ~10 min, fetches all RT-PCR records
 npm run build        # test + build:data; the Workers Builds build command
 npm run cf:deploy    # emergency manual deploy to staging; never run --env production from this repo
+node scripts/ask-check.mjs  # live ask check against npm run dev (needs ANTHROPIC_API_KEY in .dev.vars; costs cents)
 ```
 
 ## Arranger API quirks
