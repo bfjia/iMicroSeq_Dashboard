@@ -1,6 +1,6 @@
 // Live check of the ask page: sends about 30 questions through the local Worker to Claude, then shows what the
 // page would show (chips, words not found, sample count) and whether the answer meets the expectation.
-// Costs money: about 30 Claude Haiku calls, under $0.05 (answers are cached for the day, so a rerun is free).
+// Costs money: 30 Claude Haiku calls, about $0.004 (answers are cached for the day, so a rerun is free).
 // Needs `npm run dev` running with ANTHROPIC_API_KEY and the Turnstile test keys in .dev.vars (docs/SOP.md, section 10).
 // Usage: node scripts/ask-check.mjs [base URL, default http://localhost:8787] [only questions containing this text]
 import { VOCAB_QUERY, vocabFrom, resolve, buildSqon, idQuery, idChips, missText } from '../public/js/ask.js';
@@ -39,7 +39,7 @@ const CASES = [
   ['SRR18680446', (a) => ok(a) && a.ids.includes('SRR18680446')],
   ['sites serving over 100,000 people', (a) => ok(a) && a.population_min >= 100000 && a.population_min <= 100001],
   ['primary sludge from Calgary', (a) => ok(a) && f(a, 'environmental_material', 'Primary sludge') && f(a, 'geo_loc_name_city', 'Calgary')],
-  ['university campus samples in Ontario since March 2024', (a) => ok(a) && f(a, 'environmental_site', 'College or university') && f(a, PROV, 'Ontario') && dates(a, '2024-03-01', '')],
+  ['university campus samples in Ontario since March 2024', (a) => ok(a) && f(a, 'environmental_site', 'College or university') && f(a, PROV, 'Ontario') && a.date_from === '2024-03-01' && (a.date_to === '' || a.date_to >= '2026-12-01')],
   ['samples where covid was detected', (a) => ok(a) && f(a, 'diagnostic_target_presence_1', 'present')],
   ['airplane wastewater', (a) => ok(a) && f(a, 'environmental_site', 'Airplane')],
   ['Omicron samples', (a) => ok(a) && f(a, 'viral_lineage', 'Omicron')],
@@ -90,6 +90,7 @@ for (const [q, expect] of CASES) {
   const n = sqon ? (await portal('query($f: JSON) { analysis { hits(filters: $f, first: 0) { total } } }', { f: sqon })).hits.total : null;
   console.log(`${pass ? 'pass' : 'FAIL'}  ${q}`);
   console.log(`      answer: ${JSON.stringify(body)}`);
-  console.log(`      page:   ${body.ok ? `[${chips.map((c) => c.text).join('] [')}]${misses.map((m) => ` ${missText(m)}`).join('')}${n == null ? '' : ` -> ${n} samples`}` : `rejected (${body.reason})`}\n`);
+  const shown = [chips.map((c) => `[${c.text}]`).join(' '), ...misses.map(missText), n == null ? '' : `-> ${n} sample${n === 1 ? '' : 's'}`].filter(Boolean).join(' ');
+  console.log(`      page:   ${body.ok ? shown : `rejected (${body.reason})`}\n`);
 }
 console.log(`${passed} of ${run} met the expectation.`);

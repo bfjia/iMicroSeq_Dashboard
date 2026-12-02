@@ -79,6 +79,12 @@ population_min, population_max
 ids
 - Sample IDs, sampling site or event IDs, library IDs and accession numbers (SRR..., SAMN..., PRJNA...) exactly as written.
 
+Examples (only the parts that are not empty):
+- "Show me data from soil" -> ok true; filters: environmental_material ["soil"]. Soil is in no list, so the word is passed on as written; never reject a question just because its value is unknown.
+- "samples where covid was detected in 2024" -> filters: organism ["Severe acute respiratory syndrome coronavirus 2"], diagnostic_target_presence_1 ["diagnostic target present"]; date_from "2024-01-01", date_to "2024-12-31".
+- "hospital samples in Ontario since May 2025, not sludge" -> filters: environmental_site ["Hospital"], geo_loc_name_state_province_territory ["Ontario"], environmental_material ["Primary sludge"] with exclude true; date_from "2025-05-01", date_to "" (open: no end date).
+- "flu trends at the Iona Island plant" -> filters: organism ["Influenza A virus", "Influenza B virus"], geo_loc_name_site ["Iona Island"]; notes ["analysis_ignored"].
+
 Fields and their values (most samples first):
 `;
 

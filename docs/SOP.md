@@ -195,7 +195,7 @@ Production is a separate repo; you open a pull request from this repo into it. N
 
 `/ask` turns a question into portal filters with Claude Haiku (Anthropic), through the Worker. Proof of concept, linked from no page. It needs an Anthropic key, a Cloudflare bot check (Turnstile) and a rate limit rule. Until they are set, the page says "unavailable" and nothing else on the site changes.
 
-Cost: about $0.0006 per question. The Anthropic spend limit ($5 a month) is the hard cap: at the limit the page says "unavailable" until the next month.
+Cost (measured Dec 2026): about $0.00015 per question when questions come within 5 minutes of each other, about $0.0009 otherwise; $5 is at least 5,000 questions. The Anthropic spend limit ($5 a month) is the hard cap: at the limit the page says "unavailable" until the next month.
 
 ### Set up (once per Worker)
 
@@ -235,7 +235,7 @@ TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
 
 The two Turnstile values are Cloudflare's public test keys (always pass, nothing shown). Local questions use the same Anthropic key and spend limit.
 
-**Live check** (costs under $0.05; the same questions are free again the rest of the day): with `npm run dev` running, `node scripts/ask-check.mjs`. It prints each question, Claude's answer, what the page shows, and "N of 30 met the expectation". Run it after changing `ASK_FIELDS`, `ASK_MODEL` or the prompt in `cf-worker/ask.ts`.
+**Live check** (about $0.004 per run; the same questions are free again the rest of the day): with `npm run dev` running, `node scripts/ask-check.mjs`. It prints each question, Claude's answer, what the page shows, and "N of 30 met the expectation". Run it after changing `ASK_FIELDS`, `ASK_MODEL` or the prompt in `cf-worker/ask.ts`.
 
 ### Watch, change, turn off
 
