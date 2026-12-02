@@ -192,3 +192,34 @@ export async function callClaude(apiKey: string, system: string, user: string): 
     return { outcome: 'claude_bad_reply', usage, error: 'not JSON' };
   }
 }
+
+// ─── Download ────────────────────────────────────────────────────────────────
+
+// Every column of the portal's table (through the Worker's cache), as the portal's own download uses them.
+export const COLUMNS_QUERY = '{ analysis { configs { table { columns { fieldName accessor displayName jsonPath isArray } } } } }';
+// The study ID is top level (TOP_LEVEL_FIELDS), so it is not in the table's columns: it goes first.
+export const STUDY_COLUMN = { field: 'organization', accessor: 'organization', show: true, Header: 'study ID', jsonPath: '$.organization', isArray: false };
+
+export interface PortalColumn { fieldName: string; accessor: string; displayName: string; jsonPath: string; isArray: boolean }
+
+// Form body (sqon, token) -> the filter (an object with an op, else null) and the token ('' if over 2,048 characters).
+export function readDownload(raw: string): { sqon: { op: string } | null; token: string } {
+  const form = new URLSearchParams(raw);
+  const t = form.get('token') || '';
+  let sqon = null;
+  try {
+    const s = JSON.parse(form.get('sqon') || '');
+    if (s && typeof s === 'object' && typeof s.op === 'string') sqon = s;
+  } catch {
+    // not JSON: no filter
+  }
+  return { sqon, token: t.length <= 2048 ? t : '' };
+}
+
+// Parameters for the portal's /download: one TSV with the study ID, then every table column, no row limit.
+export function downloadParams(sqon: object, columns: PortalColumn[], fileName: string) {
+  const cols = columns.map((c) => ({
+    field: c.fieldName, accessor: c.accessor, show: true, Header: c.displayName, jsonPath: c.jsonPath, isArray: c.isArray,
+  }));
+  return { files: [{ fileName, fileType: 'tsv', sqon, index: 'analysis', columns: [STUDY_COLUMN, ...cols] }] };
+}

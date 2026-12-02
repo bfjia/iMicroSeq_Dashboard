@@ -2,10 +2,14 @@
 //   POST /api/graphql  -> portal GraphQL API, responses edge-cached for an hour
 //   GET  /api/ask      -> Turnstile site key for Find samples (beta page)
 //   POST /api/ask      -> one question -> portal filters as JSON, from Claude (logic in ask.ts)
+//   POST /api/download -> Turnstile check, then every matching sample as TSV from the portal, streamed
 //   GET  /tiles/...    -> CARTO map tiles, API key added here so it never reaches the browser
 //   cron (Mon, Thu)    -> calls the Workers Builds deploy hook, which rebuilds viral data and redeploys
-import { ASK_MODEL, ASK_MAX_CHARS, ASK_CACHE_SECONDS } from '../public/js/config.js';
-import { VOCAB_QUERY, buildPrompt, userMessage, readRequest, human, callClaude } from './ask.ts';
+import { ASK_MODEL, ASK_MAX_CHARS, ASK_CACHE_SECONDS, DOWNLOAD_MAX_BODY, PORTAL_DOWNLOAD_URL } from '../public/js/config.js';
+import {
+  VOCAB_QUERY, buildPrompt, userMessage, readRequest, human, callClaude, COLUMNS_QUERY, readDownload, downloadParams,
+  type PortalColumn,
+} from './ask.ts';
 
 export interface Env {
   ASSETS: { fetch(input: RequestInfo, init?: RequestInit): Promise<Response> };
@@ -141,6 +145,56 @@ async function ask(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   return json(r.answer);
 }
 
+// Download: form POST (sqon, token) from Find samples. Same origin, size, Turnstile; then the portal's own /download
+// with the study ID and every table column, streamed straight back (no row limit; ~1,000 rows a second).
+// Errors are JSON: the page reads them from the hidden frame the form posts into. One log line per request.
+async function download(request: Request, env: Env, ctx: Ctx): Promise<Response> {
+  if (request.method !== 'POST') return json({ error: 'method' }, 405);
+  const { origin } = new URL(request.url);
+  if (request.headers.get('Origin') !== origin) return json({ error: 'origin' }, 403);
+  const raw = await request.text();
+  if (raw.length > DOWNLOAD_MAX_BODY) return json({ error: 'filter' }, 413);
+  const { sqon, token } = readDownload(raw);
+  if (!sqon) return json({ error: 'filter' }, 400);
+
+  const t0 = Date.now();
+  const log = (outcome: string, extra: object = {}) =>
+    console.log(JSON.stringify({ download: sqon, outcome, ms: Date.now() - t0, ...extra }));
+  if (!env.TURNSTILE_SECRET_KEY) {
+    log('not_configured');
+    return json({ error: 'unavailable' }, 503);
+  }
+  if (!(await human(token, request.headers.get('CF-Connecting-IP'), env.TURNSTILE_SECRET_KEY))) {
+    log('turnstile_failed');
+    return json({ error: 'verify' }, 403);
+  }
+
+  const fileName = `imicroseq-samples-${new Date().toISOString().slice(0, 10)}.tsv`;
+  let upstream: Response;
+  try {
+    const res = await cachedQuery(JSON.stringify({ query: COLUMNS_QUERY, variables: {} }), origin, ctx);
+    const j = (await res.json()) as { data?: { analysis: { configs: { table: { columns: PortalColumn[] } } } } };
+    const columns = j.data?.analysis.configs.table.columns;
+    if (!res.ok || !columns?.length) throw new Error(`columns ${res.status}`);
+    upstream = await fetch(PORTAL_DOWNLOAD_URL, {
+      method: 'POST',
+      body: new URLSearchParams({ params: JSON.stringify(downloadParams(sqon, columns, fileName)) }),
+    });
+    if (!upstream.ok) throw new Error(`download ${upstream.status}`);
+  } catch (e) {
+    log('portal_error', { error: String(e) });
+    return json({ error: 'portal' }, 502);
+  }
+  log('ok');
+  return new Response(upstream.body, {
+    headers: {
+      'Content-Type': 'text/tab-separated-values; charset=utf-8',
+      'Content-Disposition': `attachment; filename="${fileName}"`,
+      'Cache-Control': 'no-store',
+    },
+  });
+}
+
 // ─── Map tiles ───────────────────────────────────────────────────────────────
 
 async function tile(match: RegExpMatchArray, env: Env): Promise<Response> {
@@ -175,6 +229,7 @@ export default {
     const { pathname } = new URL(request.url);
     if (pathname === '/api/graphql') return graphql(request, ctx);
     if (pathname === '/api/ask') return ask(request, env, ctx);
+    if (pathname === '/api/download') return download(request, env, ctx);
     if (pathname.startsWith('/tiles/')) {
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         return new Response('Method not allowed', { status: 405 });

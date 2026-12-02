@@ -5,7 +5,7 @@
 // Browser globals are only touched inside functions and in the last lines, so the pure helpers import fine in Node.
 import {
   ASK_API, ASK_FIELDS, ASK_NAME_FIELDS, ASK_HAS_FIELDS, ASK_ID_FIELDS, ASK_POPULATION_FIELD, ASK_EXAMPLES,
-  ASK_MAX_CHARS, NULL_TERMS, DATE_FIELD, TURNSTILE_SCRIPT_URL,
+  ASK_MAX_CHARS, NULL_TERMS, DATE_FIELD, TURNSTILE_SCRIPT_URL, DOWNLOAD_API, DOWNLOAD_BYTES_PER_ROW, DOWNLOAD_ROWS_PER_SECOND,
 } from './config.js';
 import { gql, and, or, not, isIn, portalUrl, bucketsQuery, aggField, sqonField } from './api.js';
 import { trimBrackets, isNull } from './rules.js';
@@ -38,6 +38,7 @@ const ERROR = {
   limit: 'Too many questions at once. Wait a few seconds and try again.',
   question: `Questions can be up to ${ASK_MAX_CHARS} characters.`,
   portal: "Couldn't reach the data portal. Try again.",
+  filter: "This filter can't be downloaded: remove some filters and try again.",
   other: 'Something went wrong. Try again.',
 };
 
@@ -199,6 +200,13 @@ export function suggestions(vocab, miss) {
   return byCount(list.filter((v) => words.some((w) => norm(v.label).split(' ').some((x) => near(w, x))))).slice(0, MAX_SUGGEST);
 }
 
+// "about 141 MB, under a minute": size and time of a download of n samples, from the measured rates in config.
+export function downloadEstimate(n) {
+  const mb = Math.round((n * DOWNLOAD_BYTES_PER_ROW) / 1e6);
+  const min = Math.round(n / DOWNLOAD_ROWS_PER_SECOND / 60);
+  return `${mb < 1 ? 'under 1 MB' : `about ${fmt(mb)} MB`}, ${min < 1 ? 'under a minute' : `about ${min} minute${min === 1 ? '' : 's'}`}`;
+}
+
 export function missText(miss) {
   if (miss.field === 'id') return `No sample ID or accession “${miss.word}” found.`;
   return `No ${label(miss.field).toLowerCase()} matching “${miss.word}”.`;
@@ -252,6 +260,51 @@ async function token() {
     used = true;
     window.turnstile.execute(widget);
   });
+}
+
+// Download: a fresh Turnstile token, then a form POST into a hidden frame, so the file streams to disk and the
+// page stays. A file never loads the frame; an error answer (JSON) does, so a load means it failed.
+function downloadFrame() {
+  let frame = document.getElementById('ask-download-frame');
+  if (frame) return frame;
+  frame = Object.assign(document.createElement('iframe'), { id: 'ask-download-frame', name: 'ask-download-frame', hidden: true });
+  frame.addEventListener('load', () => {
+    if (!frame.dataset.pending) return; // the empty frame loading at first
+    frame.dataset.pending = '';
+    let code = 'other';
+    try {
+      code = JSON.parse(frame.contentDocument.body.textContent).error || code;
+    } catch {
+      // not our JSON error
+    }
+    const note = document.getElementById('ask-download-note');
+    if (note) note.textContent = ERROR[code] || ERROR.other;
+  });
+  document.body.append(frame);
+  return frame;
+}
+
+async function download(sqon, btn) {
+  const note = document.getElementById('ask-download-note');
+  btn.disabled = true;
+  note.textContent = "Checking you're not a bot…";
+  try {
+    const t = await token();
+    const frame = downloadFrame();
+    const form = Object.assign(document.createElement('form'), { method: 'POST', action: DOWNLOAD_API, target: frame.name, hidden: true });
+    for (const [name, value] of Object.entries({ sqon: JSON.stringify(sqon), token: t })) {
+      form.append(Object.assign(document.createElement('input'), { type: 'hidden', name, value }));
+    }
+    document.body.append(form);
+    frame.dataset.pending = '1';
+    form.submit();
+    form.remove();
+    note.textContent = "The download starts in a few seconds and carries on in your browser's downloads list.";
+  } catch (e) {
+    note.textContent = ERROR[e.code] || ERROR.other;
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 async function askWorker(q) {
@@ -333,8 +386,15 @@ async function draw() {
     const n = d.hits.total;
     const popEmpty = pop && !d.aggregations?.[`data__${ASK_POPULATION_FIELD}`]?.stats?.count;
     countEl.innerHTML = (popEmpty ? `<p class="ask-note">${esc(NOTE.population_empty)}</p>` : '') + (n
-      ? `<p class="ask-total">${fmt(n)} sample${n === 1 ? '' : 's'}</p><a class="primary-cta" href="${esc(portalUrl(sqon))}" target="_blank" rel="noopener">Open in the data portal ↗</a>`
+      ? `<p class="ask-total">${fmt(n)} sample${n === 1 ? '' : 's'}</p>
+        <div class="explore-actions">
+          <a class="primary-cta" href="${esc(portalUrl(sqon))}" target="_blank" rel="noopener">Open in the data portal ↗</a>
+          <button type="button" class="explore-cta" id="ask-download">Download ${fmt(n)} sample${n === 1 ? '' : 's'} (TSV)</button>
+        </div>
+        <p class="ask-note" id="ask-download-note">Every column, no row limit: ${esc(downloadEstimate(n))}.</p>`
       : '<p class="ask-total">No samples match all of these filters. Remove one to widen the search.</p>');
+    const btn = document.getElementById('ask-download');
+    if (btn) btn.onclick = () => download(sqon, btn);
   } catch {
     if (countEl === document.getElementById('ask-count')) {
       countEl.innerHTML = `<p class="ask-message">${esc(ERROR.portal)}</p><a class="explore-cta" href="${esc(portalUrl(sqon))}" target="_blank" rel="noopener">Open in the data portal anyway ↗</a>`;

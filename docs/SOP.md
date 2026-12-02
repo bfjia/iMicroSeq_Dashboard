@@ -96,7 +96,7 @@ Proof of concept for demonstration only. Not for scientific interpretation. Chec
 | Sample breakdown | X axis and Segment By dropdowns, swap button, Count or Percent | Max 7 segments plus "Other". |
 | Data quality checks (for data stewards) | Own page, not in the main menu. Interactive Dashboard footer: Show data quality checks (or open `/qa`) | Nine checks; most have dropdowns that work on any portal field, and the address keeps your choices so a view can be shared. The bar at the top limits every check to one collecting organisation (except viral measurement values, which come from the scheduled build). Metadata completeness (key or all fields; required fields marked); completeness by group (which organisation, province, etc. leaves a field out; heatmap for all key fields); latest sample by group (orange = none in 12 months); field profile (most common values, "not provided" terms, value patterns such as `9.9 A` next to `9.9`, spellings; number and date fields show a histogram and range); field over time (when a value, unit or habit changed); one value per item (e.g. a site with two latitudes); values written more than one way; sites without usable coordinates; viral measurement values that are not plotted (from the scheduled build). Report problems to the data portal team; fix them at the source, not here. Hidden, not protected: anyone can open it. |
 | Beta (charts not ready for the public) | Own page, linked from nowhere: open `/beta` | Compare sites: viral load trends at up to 8 sites on one chart. Organism, Gene Target, Add a site (× on a site removes it; "(historic)" = no RT-PCR viral load data in the last 12 months); From and To dates and presets 3m, 6m, 12m, All (as on viral loads: dates stay when you add or remove sites); switches: % of each site's peak (on), data points, full-series LOESS, log scale; LOESS span. Each line is a site's trend divided by its own peak in the date range, so sites with different units and levels can be compared; it shows timing and shape, not which site has more virus. Click a site in the legend to highlight it. The address keeps the choices. Hidden, not protected: anyone can open it. |
-| Find samples (proof of concept) | On the beta page, above Compare sites: open `/beta#ask` | Type what you want ("SARS-CoV-2 samples from the Banff site in Alberta") or click an example. Each filter appears as a chip under Filters (× removes it, the count updates); "Open in the data portal" opens the matching samples. Words with no match say so and offer what the portal has under Suggested filters (click to add). It only builds filters: chat and analysis questions are turned away. Questions go to Anthropic's Claude and stay in the Worker's logs for up to 7 days. Setup and costs: section 10. |
+| Find samples (proof of concept) | On the beta page, above Compare sites: open `/beta#ask` | Type what you want ("SARS-CoV-2 samples from the Banff site in Alberta") or click an example. Each filter appears as a chip under Filters (× removes it, the count updates); "Open in the data portal" opens the matching samples; "Download N samples (TSV)" saves all of them with every column (study ID first), with no 22K limit. Downloads take about a second per 1,000 samples (all samples: about 4 minutes, 630 MB) and carry on in the browser's downloads list; they pass the same bot check. Words with no match say so and offer what the portal has under Suggested filters (click to add). It only builds filters: chat and analysis questions are turned away. Questions go to Anthropic's Claude and stay in the Worker's logs for up to 7 days. Setup and costs: section 10. |
 
 ## 5. Maintain
 
@@ -150,6 +150,7 @@ In `public/js/config.js`. Then preview (section 2), `npm test`, publish (section
 | Numbers look odd | Data issue | Compare with the [data portal](https://portal-ui.imicroseq-dataportal.ca/explorer/environmental) |
 | Find samples says "unavailable" | A secret is missing, the key was deleted, or this month's $5 is spent | The Worker, Logs, search `ask`: `not_configured` = a secret is missing (section 10, step 3); `claude_error` with "usage limits" = the spend limit was reached (raise it or wait for next month); with "authentication" = the key is wrong or deleted (section 10, step 1); with "rate limit you configured" = `ASK_MODEL` is a model blocked in the workspace (section 10, step 1.5) |
 | Find samples says "Couldn't confirm you're not a bot" | Turnstile keys don't belong to the widget, or the site's address is not on the widget | Section 10, steps 2 and 3. Logs show `turnstile_failed` |
+| Find samples download says "Couldn't reach the data portal" | The portal's download is down or slow | Try again later; Logs show `portal_error` with the reason |
 | Find samples says "Too many questions at once" | The rate limit rule (section 10, step 4) | Wait 10 seconds |
 | Local 404 on a new file | Server started before the file existed | Ctrl+C, `npm run dev` |
 
@@ -224,6 +225,8 @@ Cost (measured Dec 2026): about $0.00015 per question when questions come within
 
 Production (section 9): repeat step 1.4 (a second key named `imicroseq-dashboard-production`, same workspace, limits and model block), step 3 with `--env production`, and step 4 in the `imicroseq-dataportal.ca` domain. The Turnstile widget already lists the production address.
 
+The download uses the same Turnstile keys; it needs no extra setup and no Claude calls (it costs nothing).
+
 ### Run it locally
 
 Add three lines to `.dev.vars`, then restart `npm run dev` and open `http://localhost:8787/beta#ask`:
@@ -240,6 +243,7 @@ The two Turnstile values are Cloudflare's public test keys (always pass, nothing
 
 ### Watch, change, turn off
 
+- **Downloads:** the Worker, Logs, search `download`: the filter and `outcome` (ok, turnstile_failed, portal_error).
 - **Questions asked:** the Worker, Logs, search `ask`. One line per question: the question, `outcome`, Claude's `answer`, tokens `in` and `out`. Kept 7 days. `cached` = answered from the cache (free).
 - **Spend:** the Claude Console's usage and cost pages, for the workspace `imicroseq`. Expect cents per month.
 - **Turn it off at once:** `https://platform.claude.com/settings/keys`, Workspace `imicroseq`, disable or delete the key. The page says "unavailable"; the rest of the site is unaffected. To turn it back on: a new key, step 1.4 and step 3.1.

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import * as worker from '../cf-worker/ask.ts';
 import {
   VOCAB_QUERY, norm, vocabFrom, matchValues, resolve, buildSqon, idQuery, idChips, suggestions, missText, chipFor,
+  downloadEstimate,
 } from '../public/js/ask.js';
 import { aggField } from '../public/js/api.js';
 import { ASK_FIELDS, ASK_NAME_FIELDS, ASK_MAX_VALUES, ASK_MAX_CHARS, ASK_MODEL, DATE_FIELD, ASK_POPULATION_FIELD } from '../public/js/config.js';
@@ -226,4 +227,36 @@ test('study ID (top-level organization field): matched, chip, bare field name in
   assert.deepEqual(chips.map((c) => c.text), ['Study ID: PHAC-NWMP']);
   assert.deepEqual(buildSqon(chips), { op: 'and', content: [{ op: 'in', content: { fieldName: 'organization', value: ['PHAC-NWMP'] } }] });
   assert.deepEqual(resolve(answer({ filters: [{ field: 'organization', values: ['PHAC'], exclude: false }] }), V).chips.map((c) => c.text), ['Study ID: PHAC-NWMP']);
+});
+
+test('download request: filter and token read from the form; anything else refused', () => {
+  const sqon = { op: 'and', content: [{ op: 'in', content: { fieldName: 'organization', value: ['PHAC-NWMP'] } }] };
+  const form = (o) => new URLSearchParams(o).toString();
+  assert.deepEqual(worker.readDownload(form({ sqon: JSON.stringify(sqon), token: 'tok' })), { sqon, token: 'tok' });
+  assert.equal(worker.readDownload(form({ sqon: 'not json', token: 'tok' })).sqon, null);
+  assert.equal(worker.readDownload(form({ sqon: '{"content":[]}' })).sqon, null, 'no op');
+  assert.equal(worker.readDownload(form({ sqon: '"text"' })).sqon, null);
+  assert.equal(worker.readDownload(form({ sqon: JSON.stringify(sqon), token: 'x'.repeat(2049) })).token, '');
+  assert.deepEqual(worker.readDownload(''), { sqon: null, token: '' });
+});
+
+test('download parameters: one TSV, study ID first, then every portal column with its display name', () => {
+  const sqon = { op: 'and', content: [] };
+  const columns = [
+    { fieldName: 'data.specimen_collector_sample_id', accessor: 'data.specimen_collector_sample_id', displayName: 'specimen collector sample ID', jsonPath: '$.data.specimen_collector_sample_id', isArray: false },
+    { fieldName: 'data.organism', accessor: 'data.organism', displayName: 'organism', jsonPath: '$.data.organism', isArray: false },
+  ];
+  const p = worker.downloadParams(sqon, columns, 'x.tsv');
+  assert.equal(p.files.length, 1);
+  assert.deepEqual([p.files[0].fileName, p.files[0].fileType, p.files[0].index, p.files[0].sqon], ['x.tsv', 'tsv', 'analysis', sqon]);
+  assert.deepEqual(p.files[0].columns.map((c) => [c.field, c.Header, c.show]), [
+    ['organization', 'study ID', true], ['data.specimen_collector_sample_id', 'specimen collector sample ID', true], ['data.organism', 'organism', true],
+  ]);
+  assert.ok(!('maxRows' in p.files[0]), 'no row limit');
+});
+
+test('downloadEstimate: size and time from the measured rates', () => {
+  assert.equal(downloadEstimate(33), 'under 1 MB, under a minute');
+  assert.equal(downloadEstimate(52105), 'about 141 MB, about 1 minute');
+  assert.equal(downloadEstimate(232946), 'about 629 MB, about 4 minutes');
 });
