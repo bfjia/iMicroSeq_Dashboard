@@ -5,7 +5,7 @@
 // Browser globals are only touched inside functions and in the last lines, so the pure helpers import fine in Node.
 import {
   ASK_API, ASK_FIELDS, ASK_NAME_FIELDS, ASK_HAS_FIELDS, ASK_ID_FIELDS, ASK_POPULATION_FIELD, ASK_EXAMPLES,
-  ASK_MAX_CHARS, NULL_TERMS, DATE_FIELD, TURNSTILE_SCRIPT_URL,
+  ASK_MAX_CHARS, NULL_TERMS, DATE_FIELD, TURNSTILE_SCRIPT_URL, DOWNLOAD_API,
 } from './config.js';
 import { gql, and, or, not, isIn, portalUrl, bucketsQuery, aggField, sqonField } from './api.js';
 import { trimBrackets, isNull } from './rules.js';
@@ -38,6 +38,7 @@ const ERROR = {
   limit: 'Too many questions at once. Wait a few seconds and try again.',
   question: `Questions can be up to ${ASK_MAX_CHARS} characters.`,
   portal: "Couldn't reach the data portal. Try again.",
+  filter: "This filter can't be downloaded: remove some filters and try again.",
   other: 'Something went wrong. Try again.',
 };
 
@@ -254,6 +255,57 @@ async function token() {
   });
 }
 
+// Download: a fresh Turnstile token, then a form POST into a hidden frame, so the file streams to disk and the
+// page stays. A file never loads the frame; an error answer (JSON) does, so a load means it failed.
+function downloadFrame() {
+  let frame = document.getElementById('ask-download-frame');
+  if (frame) return frame;
+  frame = Object.assign(document.createElement('iframe'), { id: 'ask-download-frame', name: 'ask-download-frame', hidden: true });
+  frame.addEventListener('load', () => {
+    if (!frame.dataset.pending) return; // the empty frame loading at first
+    frame.dataset.pending = '';
+    let code = 'other';
+    try {
+      code = JSON.parse(frame.contentDocument.body.textContent).error || code;
+    } catch {
+      // not our JSON error
+    }
+    setNote(ERROR[code] || ERROR.other, true);
+  });
+  document.body.append(frame);
+  return frame;
+}
+
+// The line under the download link: status while it starts, or what went wrong (red).
+function setNote(text, failed = false) {
+  const note = document.getElementById('ask-download-note');
+  if (!note) return;
+  note.textContent = text;
+  note.classList.toggle('ask-error', failed);
+}
+
+async function download(sqon, btn) {
+  btn.disabled = true;
+  setNote("Checking you're not a bot…");
+  try {
+    const t = await token();
+    const frame = downloadFrame();
+    const form = Object.assign(document.createElement('form'), { method: 'POST', action: DOWNLOAD_API, target: frame.name, hidden: true });
+    for (const [name, value] of Object.entries({ sqon: JSON.stringify(sqon), token: t })) {
+      form.append(Object.assign(document.createElement('input'), { type: 'hidden', name, value }));
+    }
+    document.body.append(form);
+    frame.dataset.pending = '1';
+    form.submit();
+    form.remove();
+    setNote("The download starts in a few seconds and carries on in your browser's downloads list.");
+  } catch (e) {
+    setNote(ERROR[e.code] || ERROR.other, true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 async function askWorker(q) {
   const res = await fetch(ASK_API, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q, token: await token() }),
@@ -263,8 +315,16 @@ async function askWorker(q) {
   throw Object.assign(new Error(`ask ${res.status}`), { code: res.status === 429 ? 'limit' : error });
 }
 
+// "Try an example": shown on a fresh load and whenever a search ends without results (rejected, error, no
+// samples, no filters left); hidden while filters are shown.
+function showExamples(on) {
+  const section = document.getElementById('ask-examples')?.closest('section');
+  if (section) section.hidden = !on;
+}
+
 function message(html) {
-  document.getElementById('ask-result').innerHTML = `<p class="ask-message">${html}</p>`;
+  showExamples(true);
+  document.getElementById('ask-result').innerHTML = `<p class="ask-message ask-error">${html}</p>`;
 }
 
 async function submit(q) {
@@ -300,18 +360,18 @@ async function draw() {
   const chip = (c, i) => `<span class="beta-chip">${esc(c.text)}<button type="button" class="beta-chip-remove" data-remove="${i}" aria-label="Remove ${esc(c.text)}">×</button></span>`;
   // Words not found: the ones with suggestions go in a "Suggested filters" box, the rest are plain lines.
   const offers = misses.map((m) => (vocabulary ? suggestions(vocabulary.vocab, m) : []));
-  const plain = misses.filter((m, i) => !offers[i].length).map((m) => `<p class="ask-message">${esc(missText(m))}</p>`).join('');
+  const plain = misses.filter((m, i) => !offers[i].length).map((m) => `<p class="ask-message ask-error">${esc(missText(m))}</p>`).join('');
   const suggested = misses.map((m, i) => {
     if (!offers[i].length) return '';
     const pills = offers[i].map((s) => `<button type="button" class="ask-pill" data-miss="${i}" data-field="${esc(m.field)}" data-label="${esc(s.label)}">+ ${esc(s.label)}</button>`).join('');
     const lead = ASK_FIELDS[m.field] ? 'The portal has:' : 'Did you mean:';
-    return `<div class="ask-miss"><p>${esc(missText(m))} ${lead}</p><div class="beta-chips">${pills}</div></div>`;
+    return `<div class="ask-miss"><p><span class="ask-error">${esc(missText(m))}</span> ${lead}</p><div class="beta-chips">${pills}</div></div>`;
   }).join('');
   const missHtml = plain + (suggested
     ? `<section class="ask-suggest"><h3 class="ask-section-title">Suggested filters</h3>${suggested}</section>` : '');
   const sqon = buildSqon(chips);
   const pop = chips.some((c) => c.field === ASK_POPULATION_FIELD);
-  el.innerHTML = `${chips.length ? `<section class="ask-filters"><h3 class="ask-section-title">Filters</h3><div class="beta-chips">${chips.map(chip).join('')}</div></section>` : ''}
+  el.innerHTML = `${chips.length ? `<section class="ask-filters"><h3 class="ask-section-title">Filters applied</h3><div class="beta-chips">${chips.map(chip).join('')}</div></section>` : ''}
     ${notes.filter((n) => NOTE[n]).map((n) => `<p class="ask-note">${esc(NOTE[n])}</p>`).join('')}
     ${missHtml}
     <div class="ask-count" id="ask-count">${sqon ? SPINNER : ''}</div>`;
@@ -325,6 +385,7 @@ async function draw() {
       draw();
     };
   });
+  showExamples(!chips.length);
   if (!sqon) return;
   const countEl = document.getElementById('ask-count');
   try {
@@ -333,11 +394,18 @@ async function draw() {
     const n = d.hits.total;
     const popEmpty = pop && !d.aggregations?.[`data__${ASK_POPULATION_FIELD}`]?.stats?.count;
     countEl.innerHTML = (popEmpty ? `<p class="ask-note">${esc(NOTE.population_empty)}</p>` : '') + (n
-      ? `<p class="ask-total">${fmt(n)} sample${n === 1 ? '' : 's'}</p><a class="primary-cta" href="${esc(portalUrl(sqon))}" target="_blank" rel="noopener">Open in the data portal ↗</a>`
-      : '<p class="ask-total">No samples match all of these filters. Remove one to widen the search.</p>');
+      ? `<p class="ask-total">${fmt(n)} sample${n === 1 ? '' : 's'}</p>
+        <a class="primary-cta" href="${esc(portalUrl(sqon))}" target="_blank" rel="noopener">Explore in the data portal ↗</a>
+        <p class="ask-download"><button type="button" class="ask-link" id="ask-download">Download ${fmt(n)} sample${n === 1 ? '' : 's'} (TSV)</button></p>
+        <p class="ask-download" id="ask-download-note"></p>`
+      : '<p class="ask-total ask-error">No samples match all of these filters. Remove one to widen the search.</p>');
+    if (!n) showExamples(true);
+    const btn = document.getElementById('ask-download');
+    if (btn) btn.onclick = () => download(sqon, btn);
   } catch {
     if (countEl === document.getElementById('ask-count')) {
-      countEl.innerHTML = `<p class="ask-message">${esc(ERROR.portal)}</p><a class="explore-cta" href="${esc(portalUrl(sqon))}" target="_blank" rel="noopener">Open in the data portal anyway ↗</a>`;
+      countEl.innerHTML = `<p class="ask-message ask-error">${esc(ERROR.portal)}</p><a class="explore-cta" href="${esc(portalUrl(sqon))}" target="_blank" rel="noopener">Explore in the data portal anyway ↗</a>`;
+      showExamples(true);
     }
   }
 }

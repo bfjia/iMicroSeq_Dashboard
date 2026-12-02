@@ -15,7 +15,7 @@ Proof-of-concept dashboard for the [Canadian iMicroSeq Data Portal](https://imic
 
 | Path | Purpose |
 |---|---|
-| `cf-worker/index.ts` | Worker: `POST /api/graphql` cached proxy, `/api/ask` (Find samples), `/tiles/...` CARTO proxy, cron (Mon, Thu) that calls `DEPLOY_HOOK_URL`; all else static |
+| `cf-worker/index.ts` | Worker: `POST /api/graphql` cached proxy, `/api/ask` (Find samples), `POST /api/download` (Find samples download: Turnstile, then the portal's `/download` streamed), `/tiles/...` CARTO proxy, cron (Mon, Thu) that calls `DEPLOY_HOOK_URL`; all else static |
 | `cf-worker/ask.ts` | Find samples, Worker half: Claude prompt, answer schema, Claude and Turnstile calls |
 | `public/js/config.js` | Every tunable (fields, labels, colours, thresholds, API URLs) |
 | `public/js/rules.js` | Data rules shared by browser and scheduled build |
@@ -25,7 +25,7 @@ Proof-of-concept dashboard for the [Canadian iMicroSeq Data Portal](https://imic
 | `public/js/dashboard.js`, `public/js/viral.js` | Interactive Dashboard page |
 | `public/qa.html`, `public/js/qa.js` | Data quality checks page (not in the menu; linked from the dashboard footer) |
 | `public/beta.html`, `public/js/beta.js` | Beta charts not ready for the public, at `/beta` (linked from no page) |
-| `public/js/ask.js` | Find samples (proof of concept), on the beta page above Compare sites: a question becomes portal filters via Claude Haiku |
+| `public/js/ask.js` | Find samples (proof of concept), on the beta page above Compare sites: a question becomes portal filters via Claude Haiku, with a download of every matching sample |
 | `scripts/ask-check.mjs` | Live check of Find samples answers (~30 Claude calls, costs cents) |
 | `scripts/build-viral-loads.mjs` | Nightly build of `public/data/viral/` (gitignored) |
 | `test/` | `node:test` unit tests, including a docs path check |
@@ -43,7 +43,7 @@ node scripts/ask-check.mjs  # live ask check against npm run dev (needs ANTHROPI
 
 ## Arranger API quirks
 
-Aggregation fields are `data__<field>`; SQON `fieldName` uses `data.<field>` (except top-level fields such as `organization`, the study ID: bare name, listed in `TOP_LEVEL_FIELDS`); date fields filter as epoch ms and only support `stats`/`histogram`; `filters` and `filter_by_term` need a group (`{op:'and',content:[…]}`); `op:'not'` works; row paging past 10,000 needs `searchAfter`; sorted pages over ~1,000 rows can time out. Stored values may carry ontology ids (`"Alberta [GAZ:00002566]"`); `trimBrackets()` strips them.
+Aggregation fields are `data__<field>`; SQON `fieldName` uses `data.<field>` (except top-level fields such as `organization`, the study ID: bare name, listed in `TOP_LEVEL_FIELDS`); date fields filter as epoch ms and only support `stats`/`histogram`; `filters` and `filter_by_term` need a group (`{op:'and',content:[…]}`); `op:'not'` works; row paging past 10,000 needs `searchAfter`; sorted pages over ~1,000 rows can time out; the portal's `/download` (form POST `params`) returns every row unless the request asks for a limit (the portal's page asks for 22K). Stored values may carry ontology ids (`"Alberta [GAZ:00002566]"`); `trimBrackets()` strips them.
 
 ## Data specification
 

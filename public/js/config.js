@@ -238,8 +238,12 @@ export const ASK_EXAMPLES = [
   'Hospital and long-term care samples in Ontario',
   'PHAC-NWMP samples from Manitoba',
   'Samples with pH data',
-  'Show me data from soil',
 ];
+// Find samples download: every matching sample, every portal column plus the study ID, no row limit (the portal's
+// own download page stops at 22K). Through the Worker (POST /api/download), which checks Turnstile first.
+export const DOWNLOAD_API = '/api/download';
+export const PORTAL_DOWNLOAD_URL = 'https://arranger-environmental.imicroseq-dataportal.ca/download';
+export const DOWNLOAD_MAX_BODY = 32 * 1024; // longest download request (filter + token) the Worker accepts, bytes
 export const CLAUDE_API_URL = 'https://api.anthropic.com/v1/messages';
 export const CLAUDE_API_VERSION = '2026-10-21';
 export const TURNSTILE_SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
