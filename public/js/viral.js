@@ -1,7 +1,7 @@
 // Viral loads (RT-PCR): mean per date ± SEM, LOESS trend, optional PMMoV normalisation.
 // Data comes from the nightly build in public/data/viral/ (scripts/build-viral-loads.mjs).
 // Browser globals are only touched inside functions, so the pure helpers import fine in Node.
-import { SARS2, PMMOV, LOESS_SPAN, LOESS_SPAN_AREA, LOESS_SPAN_MIN, LOESS_SPAN_MAX, VIRAL_ASSAY } from './config.js';
+import { SARS2, PMMOV, LOESS_SPAN, LOESS_SPAN_AREA, LOESS_SPAN_MIN, LOESS_SPAN_MAX, VIRAL_ASSAY, ACTIVE_DAYS, HISTORIC_SUFFIX } from './config.js';
 import { meanSem, mergeStat, trimBrackets, viralOrganism, BLANK, blankName } from './rules.js';
 import { gql, and, or, isIn, dateRange } from './api.js';
 import {
@@ -167,14 +167,67 @@ export function rangeStart(dates, months) {
   return dates.find((x) => x >= cut) ?? dates[0];
 }
 
+// A real yyyy-mm-dd day with a four-digit year, else null (a year half typed in a date box reads as 0002).
+export function day(v) {
+  if (!/^[1-9]\d{3}-\d{2}-\d{2}$/.test(v ?? '')) return null;
+  const t = Date.parse(`${v}T00:00:00Z`); // NaN for month 13; Feb 30 rolls over to March
+  return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === v ? v : null;
+}
+
+// From and To as the viewer chose them, not trimmed to the data, so the x-axis only moves when they do.
+// Not chosen, or no data between them (snapped): the last 12 months up to the latest data point.
+export function dateWindow(dates, from, to) {
+  const start = rangeStart(dates, 12);
+  const last = dates[dates.length - 1];
+  let f = from ?? start;
+  let t = to ?? last;
+  if (f > t) [f, t] = [t, f];
+  const snapped = dates.length > 0 && !dates.some((d) => d >= f && d <= t);
+  return snapped ? { from: start, to: last, snapped } : { from: f, to: t, snapped };
+}
+
+// Date box 'change' handler: empty box = back to the default; a half-typed year waits for the rest.
+// settle: makes the dates on screen the viewer's own first (after a snap they differ).
+export const onDateBox = (st, key, update, settle) => (e) => {
+  const v = day(e.target.value);
+  if (!v && e.target.value) return;
+  settle();
+  st[key] = v;
+  update();
+};
+
+// x-axis fixed to the window (gaps at either end stay visible).
+export const xScale = (from, to) =>
+  (from && to ? { scale: { domain: [Date.parse(`${from}T00:00:00Z`), Date.parse(`${to}T00:00:00Z`)] } } : {});
+
+export const dayText = (d) =>
+  new Date(`${d}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+
+// Preset buttons: counted back from the latest data point on screen, not from today.
+export const presetButtons = () => `
+  <div class="viral-presets" role="group" aria-label="Date range up to the latest data point">
+    ${PRESETS.map(([t, m]) => `<button type="button" class="viral-preset" data-preset="${t}" aria-pressed="false"
+      title="${m ? `The last ${m} months up to the latest data point` : 'Every date with data'}">${t}</button>`).join('')}
+  </div>`;
+
+// The chosen dates had no data, so the chart snapped to the latest: say where the data is. dates: sorted.
+export function rangeNote(el, win, dates, whose) {
+  el.hidden = !win.snapped;
+  el.textContent = el.hidden ? '' : `${whose} data from ${dayText(dates[0])} to ${dayText(dates[dates.length - 1])}.`;
+}
+
 export function pickOrganism(options, want) {
   if (options.includes(want)) return want;
   return DEFAULT_ORGANISMS.find((o) => options.includes(o)) ?? options[0];
 }
 
+// Site menus: name, plus "(historic)" if the site's latest data (index.json "last") is over ACTIVE_DAYS old.
+export const siteText = (text, last, now) =>
+  text + (last < new Date(now - ACTIVE_DAYS * DAY).toISOString().slice(0, 10) ? HISTORIC_SUFFIX : '');
+
 // Resolve wanted selections against index.json -> valid selections, dropdown options and the file to load.
 // "All" is offered only when there is more than one option (as before).
-export function resolve(idx, want) {
+export function resolve(idx, want, now = Date.now()) {
   const provs = idx.p.filter((p) => p.n !== 'Not Applicable'); // not a place: left out of the menu
   const prov = provs.find((p) => p.n === want.province) ?? provs[0];
   const one = (list, v) => (list.length === 1 ? list[0] : list.includes(v) ? v : ALL);
@@ -185,7 +238,10 @@ export function resolve(idx, want) {
 
   const siteNodes = (cityNode ? [cityNode] : prov.c).flatMap((c) => c.s.map((s) => ({ ...s, city: c.n })));
   const dupe = new Set(siteNodes.map((s) => s.n).filter((n, i, a) => a.indexOf(n) !== i));
-  const siteOpts = siteNodes.map((s) => ({ value: s.id, text: dupe.has(s.n) ? `${label(s.n)} (${label(s.city)})` : label(s.n) }));
+  const siteOpts = siteNodes.map((s) => ({
+    value: s.id,
+    text: siteText(dupe.has(s.n) ? `${label(s.n)} (${label(s.city)})` : label(s.n), s.last, now),
+  }));
   const siteNode = siteNodes.length === 1
     ? siteNodes[0]
     : siteNodes.find((s) => s.id === want.site) ?? siteNodes.find((s) => s.n === want.site);
@@ -264,21 +320,14 @@ export function dateFilter(keys, place, target, date) {
 
 // ─── Chart spec ──────────────────────────────────────────────────────────────
 
-export function viralSpec(rows, { unit, yTitle, showLine, log, single, norm, narrow }) {
+// rows: at least one (no rows: the page shows a message instead of a chart).
+export function viralSpec(rows, { unit, yTitle, showLine, log, single, norm, narrow, from, to }) {
   const legendAt = narrow ? 'bottom' : 'right'; // a side legend squeezes the plot on phones
-  if (!rows.length) {
-    return {
-      description: 'Viral load chart',
-      data: { values: [{}] },
-      mark: { type: 'text', align: 'center', fontSize: 14 },
-      encoding: { text: { value: 'No data for selected filters' } },
-    };
-  }
   const minPos = Math.min(...rows.map((r) => r.value).filter((v) => v > 0));
   const scale = log
     ? { type: 'symlog', constant: Number.isFinite(minPos) ? minPos : 1, nice: true }
     : { nice: true, zero: true, domainMin: 0 };
-  const x = { field: 'date', type: 'temporal', timeUnit: 'utcyearmonthdate', axis: { title: 'Date', labelOverlap: true, format: '%b %d, %Y' } };
+  const x = { field: 'date', type: 'temporal', timeUnit: 'utcyearmonthdate', ...xScale(from, to), axis: { title: 'Date', labelOverlap: true, format: '%b %d, %Y' } };
   const y = (field) => ({ field, type: 'quantitative', scale, axis: { title: yTitle } });
   const num = norm ? '.4~g' : '.4f';
   const tooltip = [
@@ -345,7 +394,7 @@ const SELECTS = [
   ['organism', 'Organism'], ['gene', 'Gene Target'], ['unit', 'Measurement Unit'],
 ];
 const WARNING =
-  '<strong>Data Aggregation:</strong> Choosing <strong>All</strong> within any filter combines all data in that category. <br>The plot shown above <strong> does not </strong> account for potential batch effects arising from differences within the category. <br>We are actively working on normalization methods to address this.';
+  '<strong>Data Aggregation:</strong> Choosing <strong>All</strong> within any filter combines all data in that category. <br>The plot below <strong> does not </strong> account for potential batch effects arising from differences within the category. <br>We are actively working on normalization methods to address this.';
 
 export function toggle(id, text, checked) {
   return `<label class="viral-show-line-toggle">
@@ -378,10 +427,9 @@ function markup() {
           <input type="date" id="viral-date-from-cal" class="viral-date-cal-input" /></label>
         <label class="viral-date-cal-field"><span class="viral-date-cal-label">To</span>
           <input type="date" id="viral-date-to-cal" class="viral-date-cal-input" /></label>
-        <div class="viral-presets" role="group" aria-label="Date range presets">
-          ${PRESETS.map(([t]) => `<button type="button" class="viral-preset" data-preset="${t}" aria-pressed="false">${t}</button>`).join('')}
-        </div>
+        ${presetButtons()}
       </div>
+      <p class="viral-range-note" id="viral-range-note" role="status" hidden></p>
       <div class="viral-chart-toggles">
         ${toggle('viral-show-line', 'Show line between points', false)}
         ${toggle('viral-loess-full-series', 'Full-series LOESS', true)}
@@ -393,13 +441,38 @@ function markup() {
       <p class="viral-assay-note" id="viral-norm-note" hidden></p>
     </div>
     <p class="viral-notice" id="viral-notice" role="status" hidden></p>
-    <div id="viral-load-chart" class="viral-load-chart"></div>
-    <p class="explore-subtitle viral-load-smoothing-note">
-      The solid gray trend line is LOESS-smoothed (polynomial degree ${LOESS_DEGREE}, span <span id="viral-span-shown">${LOESS_SPAN}</span>).<br>By default it fits across all data matching your filters. Turn off Full-series LOESS to smooth only across the visible date window.
-    </p>
     <p id="viral-all-filter-warning" class="viral-all-filter-warning explore-subtitle" hidden aria-live="polite"></p>
+    <div class="viral-chart-wrap">
+      <div id="viral-load-chart" class="viral-load-chart"></div>
+      <p class="explore-subtitle viral-load-smoothing-note" id="viral-smoothing-note">
+        The solid gray trend line is LOESS-smoothed (polynomial degree ${LOESS_DEGREE}, span <span id="viral-span-shown">${LOESS_SPAN}</span>).<br>By default it fits across all data matching your filters. Turn off Full-series LOESS to smooth only across the visible date window.
+      </p>
+    </div>
     <div id="viral-table"></div>
   </div>`;
+}
+
+// Note in the empty space under the right-hand legend, as wide as the legend. view null, or it doesn't
+// fit above the bottom of the chart: back below the chart. Anchored on the right, so a resize can't move it
+// off the legend (the legend keeps its width and stays at the right edge).
+function sideNote(note, view) {
+  note.classList.remove('viral-side-note');
+  note.style.cssText = '';
+  const legends = view ? view.scenegraph().root.items[0].items.filter((m) => m.role === 'legend') : [];
+  const boxes = legends.flatMap((m) => m.items.map((i) => i.bounds));
+  const canvas = view?.container()?.querySelector('canvas, svg');
+  if (!boxes.length || !canvas) return;
+  const [ox, oy] = view.origin();
+  const x1 = Math.min(...boxes.map((b) => b.x1));
+  const x2 = Math.max(...boxes.map((b) => b.x2));
+  const y2 = Math.max(...boxes.map((b) => b.y2));
+  const c = canvas.getBoundingClientRect();
+  const w = note.parentElement.getBoundingClientRect();
+  note.classList.add('viral-side-note');
+  note.style.right = `${w.right - (c.left + ox + x2)}px`;
+  note.style.top = `${c.top - w.top + oy + y2 + 16}px`;
+  note.style.width = `${x2 - x1}px`;
+  if (note.offsetTop + note.offsetHeight > c.bottom - w.top) sideNote(note, null);
 }
 
 export function fillSelect(el, options, value, withAll) {
@@ -419,11 +492,14 @@ export function initViral(rootEl) {
   rootEl.innerHTML = markup();
   const $ = (id) => rootEl.querySelector(`#${id}`);
   const chartEl = $('viral-load-chart');
+  const note = $('viral-smoothing-note');
   const files = new Map(); // path -> Promise<json>
   let idx = null;
   let view = null;
   let seq = 0;
   let shownDates = []; // dates of the series on screen (for the presets)
+  let shown = null; // { from, to } on screen: kept when another choice changes. Null after a snap: st still has the chosen dates
+  let snapped = null; // { from, to } on screen after a snap
   const linkKeys = portalKeys().catch((err) => { console.error(err); return null; }); // null: chart without links
   // Wanted selections (resolved against the index on every update) and options.
   const st = { province: null, city: null, site: null, organism: null, gene: null, unit: null, from: null, to: null, norm: false, log: false, span: null };
@@ -463,7 +539,10 @@ export function initViral(rootEl) {
       // Let the browser paint the faded chart before the (blocking) redraw.
       await new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
     } catch (err) {
-      if (token === seq) failed(chartEl, err, update);
+      if (token === seq) {
+        failed(chartEl, err, update);
+        sideNote(note, null);
+      }
       return;
     }
     if (token !== seq) return;
@@ -488,12 +567,12 @@ export function initViral(rootEl) {
           ? ` PMMoV values exist for ${fmt(dates.length)} of ${fmt(allDates)} dates in this selection, from ${dates[0]} to ${dates[dates.length - 1]}.`
           : '');
     $('viral-date-range').classList.toggle('hidden', !dates.length);
-    const first = dates[0];
-    const last = dates[dates.length - 1];
-    let from = st.from && st.from <= last ? (st.from < first ? first : st.from) : rangeStart(dates, 12);
-    let to = st.to && st.to >= first ? (st.to > last ? last : st.to) : last;
-    if (from > to) [from, to] = [to, from];
+    const win = dateWindow(dates, st.from, st.to);
+    const { from, to } = win;
+    if (dates.length) shown = win.snapped ? null : { from, to };
+    snapped = win.snapped ? { from, to } : null;
     syncDates(dates, from, to);
+    rangeNote($('viral-range-note'), win, dates, 'This selection has');
 
     const visible = series.filter((d) => d.date >= from && d.date <= to);
     const spanDefault = r.single ? LOESS_SPAN : LOESS_SPAN_AREA;
@@ -508,24 +587,39 @@ export function initViral(rootEl) {
     const rows = withTrend(visible, $('viral-loess-full-series').checked ? series : visible, span)
       .map((d) => ({ ...d, ...(links.get(d.date) ?? linkTo(null)) }));
     const unitLabel = label(unit);
-    const spec = viralSpec(rows, {
-      unit: unitLabel,
-      yTitle: norm ? `${unitLabel} / PMMoV` : unitLabel,
-      showLine: $('viral-show-line').checked,
-      log: st.log,
-      single: r.single,
-      norm,
-      narrow: $('viral-load-chart')?.clientWidth < 600,
-    });
+    const narrow = chartEl.clientWidth < 600;
     view?.finalize();
     view = null;
-    try {
-      const res = await embed(chartEl, spec);
-      if (token !== seq) return res.view.finalize(); // a newer update owns the chart
-      view = res.view;
-    } catch (err) {
-      if (token === seq) failed(chartEl, err, update);
-      return;
+    if (rows.length) {
+      const spec = viralSpec(rows, {
+        unit: unitLabel,
+        yTitle: norm ? `${unitLabel} / PMMoV` : unitLabel,
+        showLine: $('viral-show-line').checked,
+        log: st.log,
+        single: r.single,
+        norm,
+        narrow,
+        from,
+        to,
+      });
+      try {
+        const res = await embed(chartEl, spec);
+        if (token !== seq) return res.view.finalize(); // a newer update owns the chart
+        view = res.view;
+      } catch (err) {
+        if (token === seq) {
+          failed(chartEl, err, update);
+          sideNote(note, null);
+        }
+        return;
+      }
+      sideNote(note, narrow ? null : view);
+    } else {
+      const p = document.createElement('p');
+      p.className = 'viral-empty';
+      p.textContent = 'No data for selected filters';
+      chartEl.replaceChildren(p);
+      sideNote(note, null);
     }
     chartEl.classList.remove('viral-busy');
     const sig = (v) => (Number.isFinite(v) ? String(Number(v.toPrecision(4))) : '');
@@ -552,11 +646,6 @@ export function initViral(rootEl) {
 
   function syncDates(dates, from, to) {
     shownDates = dates;
-    for (const id of ['viral-date-from-cal', 'viral-date-to-cal']) {
-      const el = $(id);
-      el.min = dates[0] || '';
-      el.max = dates[dates.length - 1] || '';
-    }
     $('viral-date-from-cal').value = from || '';
     $('viral-date-to-cal').value = to || '';
     const last = dates[dates.length - 1];
@@ -570,13 +659,14 @@ export function initViral(rootEl) {
     for (const [key] of SELECTS) {
       $(`viral-${key}`).addEventListener('change', (e) => {
         st[key] = e.target.value;
-        st.from = st.to = null; // new series: back to the last 12 months (as before)
+        if (shown) Object.assign(st, shown); // same dates for the new series, so the x-axis stays put
         notice('');
         update();
       });
     }
-    $('viral-date-from-cal').addEventListener('change', (e) => { st.from = e.target.value || null; update(); });
-    $('viral-date-to-cal').addEventListener('change', (e) => { st.to = e.target.value || null; update(); });
+    const settle = () => { if (snapped) Object.assign(st, snapped); };
+    $('viral-date-from-cal').addEventListener('change', onDateBox(st, 'from', update, settle));
+    $('viral-date-to-cal').addEventListener('change', onDateBox(st, 'to', update, settle));
     rootEl.querySelectorAll('.viral-preset').forEach((b) => b.addEventListener('click', () => {
       // 12 months is the default (no dates in the URL); other presets become explicit dates.
       const months = PRESETS.find(([t]) => t === b.dataset.preset)[1];
@@ -592,7 +682,9 @@ export function initViral(rootEl) {
   }
 
   function setup(loaded) {
-    for (const k of ['province', 'city', 'site', 'organism', 'gene', 'unit', 'from', 'to']) st[k] = getParam(k);
+    for (const k of ['province', 'city', 'site', 'organism', 'gene', 'unit']) st[k] = getParam(k);
+    st.from = day(getParam('from'));
+    st.to = day(getParam('to'));
     st.norm = getParam('norm_pmmov') === '1';
     st.log = getParam('log') === '1';
     st.span = parseSpan(getParam('span'));

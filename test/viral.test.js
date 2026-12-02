@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   loess, withTrend, parseSpan, siteSeries, statSeries, hasRatio, rangeStart, pickOrganism, resolve, viralSpec, label, dateFilter,
+  day, dateWindow, dayText,
 } from '../public/js/viral.js';
 import { parseRecord, makeQa, makeStore, addRecord, buildOutput, uniqueId, round } from '../scripts/build-viral-loads.mjs';
 import { meanSem } from '../public/js/rules.js';
@@ -310,12 +311,21 @@ test('buildOutput: tree, lookup, unique ids, rollups equal site values', () => {
   assert.equal(r.sel.siteName, 'Site B');
   assert.equal(r.file, `site/${on.c[1].s[1].id}`);
   assert.ok(r.single);
-  const all = resolve(index, {});
+  const all = resolve(index, {}, Date.parse('2024-06-01'));
   assert.equal(all.file, `province/${on.id}`);
   assert.equal(all.sel.organism, SARS2);
   assert.equal(all.sel.gene, 'N1'); // only one gene: no "All"
   // Same site name in two cities is labelled with its city when listed together.
   assert.ok(all.opts.site.some((o) => o.text === 'Site A (Other)'));
+  // No data for over ACTIVE_DAYS: "(historic)". Site A's data ends 2024-01-01, Site B's 2024-01-02.
+  assert.deepEqual(on.c[1].s.map((s) => s.last), ['2024-01-01', '2024-01-02']);
+  const texts = (now, idx = index) => resolve(idx, {}, Date.parse(now)).opts.site.map((o) => o.text);
+  assert.deepEqual(texts('2024-12-31'), ['Site A (Other)', 'Site A (Peterborough)', 'Site B']);
+  assert.deepEqual(texts('2025-01-01'), ['Site A (Other) (historic)', 'Site A (Peterborough) (historic)', 'Site B']);
+  assert.deepEqual(texts('2025-01-02'), ['Site A (Other) (historic)', 'Site A (Peterborough) (historic)', 'Site B (historic)']);
+  // An index.json from before the build wrote "last": no labels.
+  const noLast = JSON.parse(JSON.stringify(index, (k, v) => (k === 'last' ? undefined : v)));
+  assert.ok(texts('2030-01-01', noLast).every((t) => !t.includes('historic')));
   // "Not Applicable" is never offered as a province, even when it sorts first.
   const na = resolve({ ...index, p: [{ ...on, n: 'Not Applicable' }, ...index.p] }, { province: 'Not Applicable' });
   assert.ok(!na.opts.province.includes('Not Applicable'));
@@ -370,12 +380,33 @@ test('dateFilter: stored values for the place and target, that one day', () => {
   assert.equal(dateFilter(keys, place, { organism: 'Other virus', unit: 'u' }, '2024-03-05'), null);
 });
 
-test('viralSpec: empty, linear and symlog', () => {
-  assert.equal(viralSpec([], {}).mark.type, 'text');
+test('day: real dates with a full year only', () => {
+  assert.equal(day('2024-02-29'), '2024-02-29');
+  for (const v of ['0002-01-01', '0202-01-01', '2023-02-29', '2024-13-01', '2024-1-01', 'abc', '', null, undefined]) {
+    assert.equal(day(v), null, String(v));
+  }
+});
+
+test('dateWindow: default last 12 months of data; chosen dates kept, not trimmed; no data in them: snapped', () => {
+  const dates = ['2023-01-01', '2023-12-31', '2024-03-01', '2024-06-15'];
+  assert.deepEqual(dateWindow(dates, null, null), { from: '2023-12-31', to: '2024-06-15', snapped: false });
+  // A window after the data (e.g. kept from a site with newer data) snaps to the last 12 months of data.
+  assert.deepEqual(dateWindow(dates, '2025-11-27', '2026-11-27'), { from: '2023-12-31', to: '2024-06-15', snapped: true });
+  assert.deepEqual(dateWindow([], '2025-11-27', '2026-11-27'), { from: '2025-11-27', to: '2026-11-27', snapped: false });
+  assert.deepEqual(dateWindow(dates, '2022-01-01', '2024-12-31'), { from: '2022-01-01', to: '2024-12-31', snapped: false });
+  assert.deepEqual(dateWindow(dates, '2024-04-01', '2024-01-01'), { from: '2024-01-01', to: '2024-04-01', snapped: false });
+  assert.equal(dateWindow(dates, '2023-02-01', '2023-12-01').snapped, true);
+  assert.equal(dayText('2024-06-05'), 'Jun 5, 2024');
+});
+
+test('viralSpec: linear and symlog', () => {
   const rows = withTrend([{ date: '2024-01-01', value: 0, sem: 0, n: 1, errorLow: 0, errorHigh: 0 },
     { date: '2024-01-02', value: 0.5, sem: 0.1, n: 2, errorLow: 0.4, errorHigh: 0.6 }]);
   const lin = viralSpec(rows, { unit: 'u', yTitle: 'u', single: false });
   assert.equal(lin.layer.length, 4);
+  assert.equal(lin.layer[0].encoding.x.scale, undefined);
+  const fixed = viralSpec(rows, { unit: 'u', yTitle: 'u', from: '2023-12-01', to: '2024-02-01' });
+  for (const l of fixed.layer) assert.deepEqual(l.encoding.x.scale.domain, [Date.UTC(2023, 11, 1), Date.UTC(2024, 1, 1)]);
   assert.equal(lin.layer[1].encoding.y.scale.zero, true);
   const log = viralSpec(rows, { unit: 'u', yTitle: 'u / PMMoV', log: true, single: true, norm: true });
   assert.deepEqual(log.layer[1].encoding.y.scale, { type: 'symlog', constant: 0.5, nice: true });
