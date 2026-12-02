@@ -1,4 +1,4 @@
-// Ask page (ask.html): a question becomes portal filters. Hidden, not protected: no page links to it (open /ask).
+// Find samples, on the beta page (beta.html, below Compare sites; /beta#ask): a question becomes portal filters.
 // The Worker (POST /api/ask, cf-worker/ask.ts) asks Claude for the fields and the words used; this file matches
 // the words to the stored portal values (live), shows each filter as a chip, counts the samples and links to
 // the portal explorer. Claude never writes text that is shown: every message here is fixed.
@@ -9,7 +9,7 @@ import {
 } from './config.js';
 import { gql, and, or, not, isIn, portalUrl, bucketsQuery, aggField, sqonField } from './api.js';
 import { trimBrackets, isNull } from './rules.js';
-import { fmt, SPINNER, setFooter } from './charts.js';
+import { fmt, SPINNER } from './charts.js';
 
 // Same text as VOCAB_QUERY in cf-worker/ask.ts (a test checks), so page and Worker share one cached answer.
 export const VOCAB_QUERY = bucketsQuery([...Object.keys(ASK_FIELDS), ...Object.keys(ASK_NAME_FIELDS)]);
@@ -308,10 +308,10 @@ async function draw() {
     return `<div class="ask-miss"><p>${esc(missText(m))} ${lead}</p><div class="beta-chips">${pills}</div></div>`;
   }).join('');
   const missHtml = plain + (suggested
-    ? `<section class="ask-suggest"><h2 class="ask-section-title">Suggested filters</h2>${suggested}</section>` : '');
+    ? `<section class="ask-suggest"><h3 class="ask-section-title">Suggested filters</h3>${suggested}</section>` : '');
   const sqon = buildSqon(chips);
   const pop = chips.some((c) => c.field === ASK_POPULATION_FIELD);
-  el.innerHTML = `${chips.length ? `<div class="beta-chips ask-chips">${chips.map(chip).join('')}</div>` : ''}
+  el.innerHTML = `${chips.length ? `<section class="ask-filters"><h3 class="ask-section-title">Filters</h3><div class="beta-chips">${chips.map(chip).join('')}</div></section>` : ''}
     ${notes.filter((n) => NOTE[n]).map((n) => `<p class="ask-note">${esc(NOTE[n])}</p>`).join('')}
     ${missHtml}
     <div class="ask-count" id="ask-count">${sqon ? SPINNER : ''}</div>`;
@@ -342,8 +342,10 @@ async function draw() {
   }
 }
 
+// The beta page's own script fills the footer.
 function init() {
   const form = document.getElementById('ask-form');
+  if (!form) return;
   const input = document.getElementById('ask-q');
   input.maxLength = ASK_MAX_CHARS;
   input.addEventListener('focus', () => { loadTurnstile().catch(() => {}); getVocab().catch(() => {}); }, { once: true });
@@ -359,7 +361,6 @@ function init() {
       submit(input.value);
     };
   });
-  setFooter();
 }
 
 if (typeof document !== 'undefined') init();

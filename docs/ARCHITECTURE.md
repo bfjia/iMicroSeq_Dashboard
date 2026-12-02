@@ -14,7 +14,7 @@ Push to main, or Worker cron (Mon, Thu) ──► deploy hook ──► Workers 
 
 - Most data is queried live from the portal's Arranger GraphQL API through the Worker, which caches identical queries.
 - Viral loads are the exception: the API cannot average values, so a job run twice a week downloads the RT-PCR records and writes small JSON files that ship with the site.
-- The ask page (`/ask`, proof of concept) is the only paid service: Claude Haiku turns a question into filters. See [Ask page](#ask-page).
+- Find samples (on the beta page, proof of concept) is the only paid service: Claude Haiku turns a question into filters. See [Find samples](#find-samples).
 - Only `/api/*` and `/tiles/*` run the Worker (`run_worker_first` in `wrangler.toml`). All other requests are free static-asset requests. No KV, D1 or R2; only the Cache API.
 
 ## Environments
@@ -39,7 +39,7 @@ Going to production is a pull request from this repo into the production repo, n
 | Data quality checks | `public/qa.html`, `public/js/qa.js`; linked from the Interactive Dashboard footer (old `dashboard.html?qa=1` links redirect) | 1 field-list request (`configs { extended }`: every `data.*` field with its type), then 1+ per check as it scrolls into view and on each dropdown change, + `public/data/viral/meta.json` | A sticky "Only this collecting organisation" bar (`QA_FILTER_FIELD`, URL `org`) adds that filter to every live query (blocks `and` it with their own conditions; on change, drawn reports redraw); viral measurements say they are not filtered. Field dropdowns list every portal field (key fields first); "Group by" uses `QA_GROUP_FIELDS`, largest `QA_MAX_GROUPS` (60) groups. Blank = the exact `__missing__` bucket; "not provided" = `NULL_TERMS` among the top 200 buckets (exact below 200 values); recorded = the rest; numbers and dates use `stats.count`. Completeness: key (`COMPLETENESS_FIELDS`, `REQUIRED_FIELDS` marked) or all fields, one request. By group: one aliased block per group value. Latest sample: one block per group with date `stats.max`. Field profile: buckets (max 5,000) with value patterns (`valuePattern`) and spellings; numbers/dates: stats, then a histogram (~40-60 bins), dates also count after today. Over time: one block per year or month (date histogram gives the period totals), top 5-7 values coloured. One value per item: one block per value of whichever field has fewer values (max 1,000), names compared after `trimBrackets`. Spelling: values in `QA_NAME_FIELDS` equal after `trimBrackets`, lower case and collapsed spaces, plus values with ";" outside brackets. Coordinates: site buckets with `top_hits`, `parseCoord` per site. Viral measurements: counts the scheduled build writes to `public/data/viral/meta.json`. Many-block queries go through `aliasedMany` (80 blocks per request, under the proxy's 64 KB body limit). |
 | Viral loads | `public/js/viral.js` | `public/data/viral/index.json` (no-cache) + 1 data file per selection (`?v=<generatedAt>`) + 1 live request for the stored province, city, site and assay values (portal links only; the chart draws without links if it fails) | Static files from `public/data/viral/`, rebuilt Mondays and Thursdays and on every push to `main`. Default view: Alberta / All / All / Influenza A virus / all genes / C/ml, last 12 months. Dates: From and To are kept when any other choice changes and not trimmed to the data (`dateWindow`); the x-axis is fixed to them (`xScale`), so gaps show. The 3m, 6m, 12m and All presets (`rangeStart`) count back from the latest date of the series shown. No data in the window: the chart snaps to the last 12 months up to the latest data point and `rangeNote` gives the series' first and last dates; the chosen dates come back when the next selection has data in them, unless the viewer changed the dates on screen. URL dates must be real `yyyy-mm-dd` days (`day`). Site dropdown: sites whose `last` is over `ACTIVE_DAYS` ago get `HISTORIC_SUFFIX` (`resolve`). |
 | Beta: compare sites | `public/beta.html`, `public/js/beta.js`; at `/beta`, linked from no page, `noindex` | `public/data/viral/index.json` (no-cache) + 1 site file per chosen site (max 8, one per palette colour) | The same site files; nothing extra is built. "Add a site" marks historic sites as the viral loads Site menu does. Per site: the unit with the most dates for the organism and gene (`bestUnit`; genes pooled for All), the same LOESS as viral loads (span `LOESS_SPAN`), then trend and points multiplied by 100 / the trend's highest value between From and To (`scaleToPeak`), so each line peaks at 100%. LOESS is linear in y, so this equals scaling the data first: units and level differences drop out, ratios within a site stay (log scale = fold change). Compares timing and shape, not size; lab, gene target and sampling differences remain. Switching off "% of each site's peak" (`raw=1`) shows raw values (with a warning when units differ). Default sites: `BETA_COMPARE_SITES`. No portal links. Dates as on viral loads (same helpers), over all chosen sites' dates. |
-| Ask: find samples | `public/ask.html`, `public/js/ask.js`; at `/ask`, linked from no page, `noindex` | On first focus of the box: `GET /api/ask` (Turnstile site key), the Turnstile script, 1 field-values request (`VOCAB_QUERY`). Per question: 1 `POST /api/ask`, 1 count request, plus 1 ID request if the answer has IDs | See [Ask page](#ask-page). |
+| Beta: find samples | `public/beta.html` (below Compare sites, `/beta#ask`), `public/js/ask.js` | On first focus of the box: `GET /api/ask` (Turnstile site key), the Turnstile script, 1 field-values request (`VOCAB_QUERY`). Per question: 1 `POST /api/ask`, 1 count request, plus 1 ID request if the answer has IDs | See [Find samples](#find-samples). |
 
 Each panel loads when it scrolls near the viewport (`whenVisible`). Identical queries in one page view are memoised (`public/js/api.js`).
 
@@ -50,8 +50,8 @@ Each panel loads when it scrolls near the viewport (`whenVisible`). Identical qu
 | Route | Behaviour |
 |---|---|
 | `POST /api/graphql` | Forwards to the portal Arranger endpoint. Cache key = SHA-256 of the body. Stores only 200 responses without GraphQL `errors`, for 3600 s. Sets `x-cache: HIT` or `MISS` and `x-fetched-at` (shown in the footer). Rejects non-POST (405), bodies over 64 KB (413) and any body containing `mutation` (400). Cloudflare compresses the response. |
-| `GET /api/ask` | `{siteKey, maxChars}`: the Turnstile site key (`TURNSTILE_SITE_KEY`) for the ask page. |
-| `POST /api/ask` | `{q, token}` -> Claude's filters as JSON. See [Ask page](#ask-page). |
+| `GET /api/ask` | `{siteKey, maxChars}`: the Turnstile site key (`TURNSTILE_SITE_KEY`) for Find samples. |
+| `POST /api/ask` | `{q, token}` -> Claude's filters as JSON. See [Find samples](#find-samples). |
 | `GET /tiles/light_all/{z}/{x}/{y}{r}.png` | Fetches the CARTO basemap tile with `CARTO_API_KEY`, cached at the edge for a week; errors are not cached. Returns 503 if the secret is missing, 404 for out-of-range tiles. |
 | anything else | `ASSETS` (static files). |
 | cron `30 8 * * MON,THU` (`[triggers]` in `wrangler.toml`) | POSTs to the `DEPLOY_HOOK_URL` secret, which starts a Workers Build of `main`. Logs an error if the secret is missing or the hook fails. |
@@ -105,9 +105,9 @@ Known data caveats: catchment population is empty (0% recorded, so per-capita ra
 - Portal links: clicking a bar or point opens those records in the portal explorer in a new tab (`PORTAL_EXPLORER_URL?filters=<SQON>`; touch screens: first tap shows the tooltip, second tap opens). Rows carry `link` from `linkTo(sqon)`; `embed()` handles the click, also through the crosshair (voronoi) layers; aggregated charts add `detail: link`. Tooltips end with a "Data portal" line (`LINK_TIP`, "–" when there is no link) and tables have a "Data portal" column (`LINK_COL`, left out of the CSV). Filters use the stored values (every ontology-id spelling of a label); "Other" = the values not shown on their own; periods are `>=`/`<` epoch-ms date ranges. Viral points link to the RT-PCR records at that place on that date where one of the 3 target slots matches the organism (blank or null term = SARS-CoV-2, as in the build), gene (unless All) and unit chosen (`or` over the slots); names renamed in the portal since the last build have no link. QA: completeness states (blank = `__missing__`, not provided = the null terms among the buckets read, recorded = `not` both), groups, values, histogram bins, field over time; not the coordinates check, viral measurement values, or the table-only checks. Number and date fields get no state links.
 - URL state, so a view can be shared by copying the address: explorer `x`, `seg`, `pct`; QA `org`, `fields`, `gfield`, `group`, `lgroup`, `profile`, `tfield`, `period`, `each`, `one`; viral `province`, `city`, `site`, `organism`, `gene`, `unit`, `from`, `to`, `norm`, `log`, `span`; beta `organism`, `gene`, `sites` (site file ids), `from`, `to`, `span`, `log`, `raw`. Each page script touches only its own keys.
 
-## Ask page
+## Find samples
 
-Proof of concept at `/ask`: a question ("SARS-CoV-2 samples from the Banff site in Alberta") becomes portal filters and a portal explorer link. Nothing else: no chat, no analysis. Decisions: Claude Haiku 5.5 (`ASK_MODEL`), Turnstile on every question, a $5/month Anthropic spend limit, questions logged.
+Proof of concept on the beta page (`/beta#ask`, below Compare sites): a question ("SARS-CoV-2 samples from the Banff site in Alberta") becomes portal filters and a portal explorer link. Nothing else: no chat, no analysis. Decisions: Claude Haiku 5.5 (`ASK_MODEL`), Turnstile on every question, a $5/month Anthropic spend limit, questions logged.
 
 ```
 ask.js ── POST /api/ask {q, token} ──► Worker (cf-worker/index.ts, logic in cf-worker/ask.ts)
@@ -130,7 +130,7 @@ ask.js: words -> stored values (live), chips, SQON (api.js helpers), count, port
 | IDs (`idQuery`, `idChips`) | One aggregation block per `ASK_ID_FIELDS` field, filtered to the IDs as typed, upper and lower case; the buckets left are the matches. |
 | Turnstile | Script and widget load on the box's first focus (`execution: execute`, `appearance: interaction-only`, Managed mode on the widget); one fresh token per question. |
 | Abuse and cost | Hard cap: the Anthropic workspace spend limit; at the limit Claude answers 400 ("usage limits") and the page says "unavailable". The workspace's rate limits are 0 for every model except Haiku, so the key can't run anything dearer; such a 429 ("the rate limit you configured") is an error, not "busy". A WAF rate-limiting rule on `/api/ask` (5 requests per 10 s per IP, blocked for 10 s) stops one address before the Worker runs, so it also protects the Worker's daily request allowance. Turnstile stops scripts without a browser. Revoking the key turns the page off at once. Measured Dec 2026 at Haiku prices ($0.10 in, $0.50 out per million tokens; cache writes 1.25x, reads 0.1x): about $0.00015 per question when the prompt is cached (another question in the last 5 minutes), about $0.0009 when not; median answer 1.7 s. |
-| Logging | One JSON line per question in Workers Logs (kept 7 days on the free plan): `ask` (the question text), `outcome` (ok, cached, refusal, turnstile_failed, not_configured, portal_error, claude_busy, claude_error, claude_bad_reply, claude_unreachable), `answer`, `in`, `out`, `cacheRead`, `cacheWrite`, `ms`, `error`. The page tells visitors questions are kept for up to 7 days. |
+| Logging | One JSON line per question in Workers Logs (kept 7 days on the free plan): `ask` (the question text), `outcome` (ok, cached, refusal, turnstile_failed, not_configured, portal_error, claude_busy, claude_error, claude_bad_reply, claude_unreachable), `answer`, `in`, `out`, `cacheRead`, `cacheWrite`, `ms`, `error`. The notice under the box says questions may be sent to Claude and are kept in the logs for up to 7 days. |
 
 `scripts/ask-check.mjs` sends 32 questions (study IDs, places, synonyms, dates, has data, IDs, off-topic and override attempts) through a local `npm run dev` and prints each answer, what the page would show, and whether it met the expectation. Dec 2026: 32 of 32, $0.004 per run; cached answers are free the rest of the day.
 
@@ -141,8 +141,8 @@ ask.js: words -> stored values (live), chips, SQON (api.js helpers), count, port
 | `public/index.html`, `public/js/index.js`, `public/js/map.js` | At a Glance page |
 | `public/dashboard.html`, `public/js/dashboard.js` | Explorer, viral loads container |
 | `public/qa.html`, `public/js/qa.js` | Data quality checks page |
-| `public/beta.html`, `public/js/beta.js` | Beta page (hidden): compare sites |
-| `public/ask.html`, `public/js/ask.js` | Ask page (hidden): question -> portal filters |
+| `public/beta.html`, `public/js/beta.js` | Beta page (hidden): compare sites, and the Find samples markup |
+| `public/js/ask.js` | Find samples (beta page): question -> portal filters |
 | `public/js/viral.js` | Viral loads panel (styles are in `public/styles.css`) |
 | `public/js/config.js` | Every setting a maintainer changes |
 | `public/js/api.js` | GraphQL client, SQON helpers, aliased queries, field list |
@@ -152,9 +152,9 @@ ask.js: words -> stored values (live), chips, SQON (api.js helpers), count, port
 | `public/_headers` | Browser cache headers |
 | `public/data/` | `public/data/CAN.geo.json`, `public/data/ProvinceCapitalCoords.csv`, generated `public/data/viral/` |
 | `cf-worker/index.ts` | Worker |
-| `cf-worker/ask.ts` | Ask page, Worker half: prompt, answer schema, Claude and Turnstile calls |
+| `cf-worker/ask.ts` | Find samples, Worker half: prompt, answer schema, Claude and Turnstile calls |
 | `scripts/build-viral-loads.mjs` | Scheduled viral build |
-| `scripts/ask-check.mjs` | Live check of ask answers (costs cents) |
+| `scripts/ask-check.mjs` | Live check of Find samples answers (costs cents) |
 | `scripts/smoothing/` | R LOESS reference scripts |
 | `wrangler.toml` | Worker name, domains, assets, `run_worker_first` |
 | `test/` | Tests |
@@ -165,9 +165,9 @@ ask.js: words -> stored values (live), chips, SQON (api.js helpers), count, port
 |---|---|---|
 | `CARTO_API_KEY` | Worker secret, set per Worker (environment); `.dev.vars` locally (gitignored) | Basemap tiles |
 | `DEPLOY_HOOK_URL` | Worker secret, set per Worker | Scheduled rebuild (anyone with the URL can start a build) |
-| `ANTHROPIC_API_KEY` | Worker secret, set per Worker; `.dev.vars` locally | Ask page: Claude. A key in its own Anthropic workspace with a $5 monthly spend limit |
-| `TURNSTILE_SECRET_KEY` | Worker secret, set per Worker; `.dev.vars` locally (Cloudflare's test key) | Ask page: checks the bot-check token |
-| `TURNSTILE_SITE_KEY` | Worker secret, set per Worker; `.dev.vars` locally (test key) | Ask page: the widget. Public, but kept as a secret so deploys keep it |
+| `ANTHROPIC_API_KEY` | Worker secret, set per Worker; `.dev.vars` locally | Find samples: Claude. A key in its own Anthropic workspace with a $5 monthly spend limit |
+| `TURNSTILE_SECRET_KEY` | Worker secret, set per Worker; `.dev.vars` locally (Cloudflare's test key) | Find samples: checks the bot-check token |
+| `TURNSTILE_SITE_KEY` | Worker secret, set per Worker; `.dev.vars` locally (test key) | Find samples: the widget. Public, but kept as a secret so deploys keep it |
 
 Deploy credentials are managed by Cloudflare (Workers Builds); the Cloudflare GitHub app has read access to the repo.
 
@@ -212,5 +212,5 @@ The chunk size is a trade-off, measured cold in Nov 2026: 15 blocks took ~130 ms
 | `test/rules.test.js` | `trimBrackets`, null terms, coordinates, viral rules, stats merging, date keys, `slug` |
 | `test/viral.test.js` | LOESS against the old implementation, series and stats merging, record parsing, PMMoV ratio, build output tree and ids, chart spec |
 | `test/beta.test.js` | Beta compare sites: site labels, unit choice, scaling to the peak, chart spec |
-| `test/ask.test.js` | Ask page: same values query in page and Worker, schema, prompt, request checks, Claude and Turnstile calls (fake fetch), matching, chips, SQON, IDs, suggestions |
+| `test/ask.test.js` | Find samples: same values query in page and Worker, schema, prompt, request checks, Claude and Turnstile calls (fake fetch), matching, chips, SQON, IDs, suggestions |
 | `test/docs.test.js` | Every relative link and backticked file path in `README.md`, `CLAUDE.md` and `docs/*.md` exists |

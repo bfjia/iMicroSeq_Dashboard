@@ -1,6 +1,6 @@
 // Cloudflare Worker. Everything else is static assets from public/:
 //   POST /api/graphql  -> portal GraphQL API, responses edge-cached for an hour
-//   GET  /api/ask      -> Turnstile site key for the ask page
+//   GET  /api/ask      -> Turnstile site key for Find samples (beta page)
 //   POST /api/ask      -> one question -> portal filters as JSON, from Claude (logic in ask.ts)
 //   GET  /tiles/...    -> CARTO map tiles, API key added here so it never reaches the browser
 //   cron (Mon, Thu)    -> calls the Workers Builds deploy hook, which rebuilds viral data and redeploys
@@ -79,7 +79,7 @@ async function cachedQuery(body: string, origin: string, ctx: Ctx): Promise<Resp
   return res;
 }
 
-// ─── Ask page ────────────────────────────────────────────────────────────────
+// ─── Find samples (beta page) ────────────────────────────────────────────────
 
 const json = (data: unknown, status = 200, maxAge = 0) => new Response(JSON.stringify(data), {
   status,
