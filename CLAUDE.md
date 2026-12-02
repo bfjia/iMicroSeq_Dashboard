@@ -25,7 +25,7 @@ Proof-of-concept dashboard for the [Canadian iMicroSeq Data Portal](https://imic
 | `public/js/dashboard.js`, `public/js/viral.js` | Interactive Dashboard page |
 | `public/qa.html`, `public/js/qa.js` | Data quality checks page (not in the menu; linked from the dashboard footer) |
 | `public/beta.html`, `public/js/beta.js` | Beta charts not ready for the public, at `/beta` (linked from no page) |
-| `public/js/ask.js` | Find samples (proof of concept), on the beta page below Compare sites: a question becomes portal filters via Claude Haiku |
+| `public/js/ask.js` | Find samples (proof of concept), on the beta page above Compare sites: a question becomes portal filters via Claude Haiku |
 | `scripts/ask-check.mjs` | Live check of Find samples answers (~30 Claude calls, costs cents) |
 | `scripts/build-viral-loads.mjs` | Nightly build of `public/data/viral/` (gitignored) |
 | `test/` | `node:test` unit tests, including a docs path check |

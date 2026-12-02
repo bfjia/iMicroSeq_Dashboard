@@ -1,4 +1,4 @@
-// Find samples, on the beta page (beta.html, below Compare sites; /beta#ask): a question becomes portal filters.
+// Find samples, on the beta page (beta.html, above Compare sites; /beta#ask): a question becomes portal filters.
 // The Worker (POST /api/ask, cf-worker/ask.ts) asks Claude for the fields and the words used; this file matches
 // the words to the stored portal values (live), shows each filter as a chip, counts the samples and links to
 // the portal explorer. Claude never writes text that is shown: every message here is fixed.

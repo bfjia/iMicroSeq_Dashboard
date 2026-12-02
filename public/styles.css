@@ -665,7 +665,7 @@ body {
 }
 
 /* Beta page (public/js/beta.js): chosen sites, one chip each with its line colour.
-   Find samples (public/js/ask.js), lower on the same page, uses the same chips for its filters. */
+   Find samples (public/js/ask.js), higher on the same page, uses the same chips for its filters. */
 .beta-chips {
   display: flex;
   flex-wrap: wrap;

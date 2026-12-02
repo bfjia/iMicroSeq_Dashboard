@@ -154,7 +154,7 @@ export const MAP_VIRAL_MIN_SAMPLES = 10;
 // Map: every site also links to its records in the portal explorer (?filters=<SQON>).
 export const PORTAL_EXPLORER_URL = 'https://imicroseq-dataportal.ca/explorer/environmental';
 
-// ─── Find samples (beta page, below Compare sites; public/js/ask.js) ────────
+// ─── Find samples (beta page, above Compare sites; public/js/ask.js) ────────
 // A question becomes portal filters: the Worker (POST /api/ask) asks Claude, the page matches the words to
 // stored values and links to the portal explorer. See docs/ARCHITECTURE.md, "Find samples".
 export const ASK_API = '/api/ask';
