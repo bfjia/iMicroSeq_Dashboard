@@ -826,6 +826,33 @@ body {
   margin: 0;
   font-weight: 600;
 }
+/* Download: a small link under the portal button (a button underneath: it starts a download, not a page) */
+.ask-download {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #6b7280;
+}
+.ask-link {
+  font: inherit;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #4a63e7;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.ask-link:hover {
+  color: #2f45c4;
+}
+.ask-link:focus-visible {
+  outline: 2px solid #4a63e7;
+  outline-offset: 2px;
+}
+.ask-link:disabled {
+  color: #9ca3af;
+  cursor: wait;
+}
 .ask-notice {
   margin: 0;
   font-size: 0.8rem;

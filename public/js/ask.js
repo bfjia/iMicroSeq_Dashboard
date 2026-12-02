@@ -316,7 +316,15 @@ async function askWorker(q) {
   throw Object.assign(new Error(`ask ${res.status}`), { code: res.status === 429 ? 'limit' : error });
 }
 
+// "Try an example": shown on a fresh load and whenever a search ends without results (rejected, error, no
+// samples, no filters left); hidden while filters are shown.
+function showExamples(on) {
+  const section = document.getElementById('ask-examples')?.closest('section');
+  if (section) section.hidden = !on;
+}
+
 function message(html) {
+  showExamples(true);
   document.getElementById('ask-result').innerHTML = `<p class="ask-message">${html}</p>`;
 }
 
@@ -364,7 +372,7 @@ async function draw() {
     ? `<section class="ask-suggest"><h3 class="ask-section-title">Suggested filters</h3>${suggested}</section>` : '');
   const sqon = buildSqon(chips);
   const pop = chips.some((c) => c.field === ASK_POPULATION_FIELD);
-  el.innerHTML = `${chips.length ? `<section class="ask-filters"><h3 class="ask-section-title">Filters</h3><div class="beta-chips">${chips.map(chip).join('')}</div></section>` : ''}
+  el.innerHTML = `${chips.length ? `<section class="ask-filters"><h3 class="ask-section-title">Filters applied</h3><div class="beta-chips">${chips.map(chip).join('')}</div></section>` : ''}
     ${notes.filter((n) => NOTE[n]).map((n) => `<p class="ask-note">${esc(NOTE[n])}</p>`).join('')}
     ${missHtml}
     <div class="ask-count" id="ask-count">${sqon ? SPINNER : ''}</div>`;
@@ -378,6 +386,7 @@ async function draw() {
       draw();
     };
   });
+  showExamples(!chips.length);
   if (!sqon) return;
   const countEl = document.getElementById('ask-count');
   try {
@@ -387,17 +396,17 @@ async function draw() {
     const popEmpty = pop && !d.aggregations?.[`data__${ASK_POPULATION_FIELD}`]?.stats?.count;
     countEl.innerHTML = (popEmpty ? `<p class="ask-note">${esc(NOTE.population_empty)}</p>` : '') + (n
       ? `<p class="ask-total">${fmt(n)} sample${n === 1 ? '' : 's'}</p>
-        <div class="explore-actions">
-          <a class="primary-cta" href="${esc(portalUrl(sqon))}" target="_blank" rel="noopener">Open in the data portal ↗</a>
-          <button type="button" class="explore-cta" id="ask-download">Download ${fmt(n)} sample${n === 1 ? '' : 's'} (TSV)</button>
-        </div>
-        <p class="ask-note" id="ask-download-note">Every column, no row limit: ${esc(downloadEstimate(n))}.</p>`
+        <a class="primary-cta" href="${esc(portalUrl(sqon))}" target="_blank" rel="noopener">Explore in the data portal ↗</a>
+        <p class="ask-download"><button type="button" class="ask-link" id="ask-download">Download ${fmt(n)} sample${n === 1 ? '' : 's'} (TSV)</button>
+          · <span id="ask-download-note">every column, ${esc(downloadEstimate(n))}</span></p>`
       : '<p class="ask-total">No samples match all of these filters. Remove one to widen the search.</p>');
+    if (!n) showExamples(true);
     const btn = document.getElementById('ask-download');
     if (btn) btn.onclick = () => download(sqon, btn);
   } catch {
     if (countEl === document.getElementById('ask-count')) {
-      countEl.innerHTML = `<p class="ask-message">${esc(ERROR.portal)}</p><a class="explore-cta" href="${esc(portalUrl(sqon))}" target="_blank" rel="noopener">Open in the data portal anyway ↗</a>`;
+      countEl.innerHTML = `<p class="ask-message">${esc(ERROR.portal)}</p><a class="explore-cta" href="${esc(portalUrl(sqon))}" target="_blank" rel="noopener">Explore in the data portal anyway ↗</a>`;
+      showExamples(true);
     }
   }
 }
