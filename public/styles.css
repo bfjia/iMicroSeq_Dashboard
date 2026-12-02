@@ -853,6 +853,13 @@ body {
   color: #9ca3af;
   cursor: wait;
 }
+.ask-download:empty {
+  display: none;
+}
+/* Unsuccessful results (no samples, rejected question, errors, words not found): red. Last, so it wins. */
+.ask-error {
+  color: #b42318;
+}
 .ask-notice {
   margin: 0;
   font-size: 0.8rem;

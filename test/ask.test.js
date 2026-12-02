@@ -5,7 +5,6 @@ import assert from 'node:assert/strict';
 import * as worker from '../cf-worker/ask.ts';
 import {
   VOCAB_QUERY, norm, vocabFrom, matchValues, resolve, buildSqon, idQuery, idChips, suggestions, missText, chipFor,
-  downloadEstimate,
 } from '../public/js/ask.js';
 import { aggField } from '../public/js/api.js';
 import { ASK_FIELDS, ASK_NAME_FIELDS, ASK_MAX_VALUES, ASK_MAX_CHARS, ASK_MODEL, DATE_FIELD, ASK_POPULATION_FIELD } from '../public/js/config.js';
@@ -253,10 +252,4 @@ test('download parameters: one TSV, study ID first, then every portal column wit
     ['organization', 'study ID', true], ['data.specimen_collector_sample_id', 'specimen collector sample ID', true], ['data.organism', 'organism', true],
   ]);
   assert.ok(!('maxRows' in p.files[0]), 'no row limit');
-});
-
-test('downloadEstimate: size and time from the measured rates', () => {
-  assert.equal(downloadEstimate(33), 'under 1 MB, under a minute');
-  assert.equal(downloadEstimate(52105), 'about 141 MB, about 1 minute');
-  assert.equal(downloadEstimate(232946), 'about 629 MB, about 4 minutes');
 });

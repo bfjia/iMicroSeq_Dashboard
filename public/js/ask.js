@@ -5,7 +5,7 @@
 // Browser globals are only touched inside functions and in the last lines, so the pure helpers import fine in Node.
 import {
   ASK_API, ASK_FIELDS, ASK_NAME_FIELDS, ASK_HAS_FIELDS, ASK_ID_FIELDS, ASK_POPULATION_FIELD, ASK_EXAMPLES,
-  ASK_MAX_CHARS, NULL_TERMS, DATE_FIELD, TURNSTILE_SCRIPT_URL, DOWNLOAD_API, DOWNLOAD_BYTES_PER_ROW, DOWNLOAD_ROWS_PER_SECOND,
+  ASK_MAX_CHARS, NULL_TERMS, DATE_FIELD, TURNSTILE_SCRIPT_URL, DOWNLOAD_API,
 } from './config.js';
 import { gql, and, or, not, isIn, portalUrl, bucketsQuery, aggField, sqonField } from './api.js';
 import { trimBrackets, isNull } from './rules.js';
@@ -200,13 +200,6 @@ export function suggestions(vocab, miss) {
   return byCount(list.filter((v) => words.some((w) => norm(v.label).split(' ').some((x) => near(w, x))))).slice(0, MAX_SUGGEST);
 }
 
-// "about 141 MB, under a minute": size and time of a download of n samples, from the measured rates in config.
-export function downloadEstimate(n) {
-  const mb = Math.round((n * DOWNLOAD_BYTES_PER_ROW) / 1e6);
-  const min = Math.round(n / DOWNLOAD_ROWS_PER_SECOND / 60);
-  return `${mb < 1 ? 'under 1 MB' : `about ${fmt(mb)} MB`}, ${min < 1 ? 'under a minute' : `about ${min} minute${min === 1 ? '' : 's'}`}`;
-}
-
 export function missText(miss) {
   if (miss.field === 'id') return `No sample ID or accession “${miss.word}” found.`;
   return `No ${label(miss.field).toLowerCase()} matching “${miss.word}”.`;
@@ -277,17 +270,23 @@ function downloadFrame() {
     } catch {
       // not our JSON error
     }
-    const note = document.getElementById('ask-download-note');
-    if (note) note.textContent = ERROR[code] || ERROR.other;
+    setNote(ERROR[code] || ERROR.other, true);
   });
   document.body.append(frame);
   return frame;
 }
 
-async function download(sqon, btn) {
+// The line under the download link: status while it starts, or what went wrong (red).
+function setNote(text, failed = false) {
   const note = document.getElementById('ask-download-note');
+  if (!note) return;
+  note.textContent = text;
+  note.classList.toggle('ask-error', failed);
+}
+
+async function download(sqon, btn) {
   btn.disabled = true;
-  note.textContent = "Checking you're not a bot…";
+  setNote("Checking you're not a bot…");
   try {
     const t = await token();
     const frame = downloadFrame();
@@ -299,9 +298,9 @@ async function download(sqon, btn) {
     frame.dataset.pending = '1';
     form.submit();
     form.remove();
-    note.textContent = "The download starts in a few seconds and carries on in your browser's downloads list.";
+    setNote("The download starts in a few seconds and carries on in your browser's downloads list.");
   } catch (e) {
-    note.textContent = ERROR[e.code] || ERROR.other;
+    setNote(ERROR[e.code] || ERROR.other, true);
   } finally {
     btn.disabled = false;
   }
@@ -325,7 +324,7 @@ function showExamples(on) {
 
 function message(html) {
   showExamples(true);
-  document.getElementById('ask-result').innerHTML = `<p class="ask-message">${html}</p>`;
+  document.getElementById('ask-result').innerHTML = `<p class="ask-message ask-error">${html}</p>`;
 }
 
 async function submit(q) {
@@ -361,12 +360,12 @@ async function draw() {
   const chip = (c, i) => `<span class="beta-chip">${esc(c.text)}<button type="button" class="beta-chip-remove" data-remove="${i}" aria-label="Remove ${esc(c.text)}">×</button></span>`;
   // Words not found: the ones with suggestions go in a "Suggested filters" box, the rest are plain lines.
   const offers = misses.map((m) => (vocabulary ? suggestions(vocabulary.vocab, m) : []));
-  const plain = misses.filter((m, i) => !offers[i].length).map((m) => `<p class="ask-message">${esc(missText(m))}</p>`).join('');
+  const plain = misses.filter((m, i) => !offers[i].length).map((m) => `<p class="ask-message ask-error">${esc(missText(m))}</p>`).join('');
   const suggested = misses.map((m, i) => {
     if (!offers[i].length) return '';
     const pills = offers[i].map((s) => `<button type="button" class="ask-pill" data-miss="${i}" data-field="${esc(m.field)}" data-label="${esc(s.label)}">+ ${esc(s.label)}</button>`).join('');
     const lead = ASK_FIELDS[m.field] ? 'The portal has:' : 'Did you mean:';
-    return `<div class="ask-miss"><p>${esc(missText(m))} ${lead}</p><div class="beta-chips">${pills}</div></div>`;
+    return `<div class="ask-miss"><p><span class="ask-error">${esc(missText(m))}</span> ${lead}</p><div class="beta-chips">${pills}</div></div>`;
   }).join('');
   const missHtml = plain + (suggested
     ? `<section class="ask-suggest"><h3 class="ask-section-title">Suggested filters</h3>${suggested}</section>` : '');
@@ -397,15 +396,15 @@ async function draw() {
     countEl.innerHTML = (popEmpty ? `<p class="ask-note">${esc(NOTE.population_empty)}</p>` : '') + (n
       ? `<p class="ask-total">${fmt(n)} sample${n === 1 ? '' : 's'}</p>
         <a class="primary-cta" href="${esc(portalUrl(sqon))}" target="_blank" rel="noopener">Explore in the data portal ↗</a>
-        <p class="ask-download"><button type="button" class="ask-link" id="ask-download">Download ${fmt(n)} sample${n === 1 ? '' : 's'} (TSV)</button>
-          · <span id="ask-download-note">every column, ${esc(downloadEstimate(n))}</span></p>`
-      : '<p class="ask-total">No samples match all of these filters. Remove one to widen the search.</p>');
+        <p class="ask-download"><button type="button" class="ask-link" id="ask-download">Download ${fmt(n)} sample${n === 1 ? '' : 's'} (TSV)</button></p>
+        <p class="ask-download" id="ask-download-note"></p>`
+      : '<p class="ask-total ask-error">No samples match all of these filters. Remove one to widen the search.</p>');
     if (!n) showExamples(true);
     const btn = document.getElementById('ask-download');
     if (btn) btn.onclick = () => download(sqon, btn);
   } catch {
     if (countEl === document.getElementById('ask-count')) {
-      countEl.innerHTML = `<p class="ask-message">${esc(ERROR.portal)}</p><a class="explore-cta" href="${esc(portalUrl(sqon))}" target="_blank" rel="noopener">Explore in the data portal anyway ↗</a>`;
+      countEl.innerHTML = `<p class="ask-message ask-error">${esc(ERROR.portal)}</p><a class="explore-cta" href="${esc(portalUrl(sqon))}" target="_blank" rel="noopener">Explore in the data portal anyway ↗</a>`;
       showExamples(true);
     }
   }
