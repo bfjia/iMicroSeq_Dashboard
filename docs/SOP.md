@@ -162,7 +162,7 @@ In `public/js/config.js`. Then preview (section 2), `npm test`, publish (section
 | CARTO key | `<fill in: who owns the CARTO account>` |
 | Cloudflare app on GitHub | GitHub, Settings, Applications, Cloudflare Workers and Pages: which repos it can read |
 | Secrets | `CARTO_API_KEY`, `DEPLOY_HOOK_URL`, `ANTHROPIC_API_KEY`, `TURNSTILE_SECRET_KEY`, `TURNSTILE_SITE_KEY` (all on the Worker). Rotate when someone leaves (sections 5 and 10). |
-| Claude Console (Anthropic) | Settings, Members; the workspace `imicroseq-ask` holds the Find samples key and its spend limit |
+| Claude Console (Anthropic) | Organization members, at `https://platform.claude.com`; the workspace `imicroseq-ask` holds the Find samples key and its spend limit |
 
 Contacts: data portal `<fill in: data portal contact>`; Cloudflare account owner `<fill in>`; key rotation `<fill in>`.
 
@@ -200,10 +200,10 @@ Cost: about $0.0006 per question. The Anthropic spend limit ($5 a month) is the 
 ### Set up (once per Worker)
 
 1. **Anthropic key with a spend limit.**
-   1. Sign in to the Claude Console, `https://platform.claude.com`. If the organization has no billing yet: Settings, Billing, add a payment method or buy credits.
-   2. Settings, Workspaces, Create workspace. Name: `imicroseq-ask`.
-   3. Settings, Spend limits. Under Workspace limits pick `imicroseq-ask`, then Set limit next to Monthly spend limit: `5` (USD). Save. (Older Console: Workspaces, click `imicroseq-ask`, Spend limits.)
-   4. Settings, API keys, Create key. Workspace: `imicroseq-ask`. Name: `imicroseq-dashboard-staging`. Copy the key (it starts with `sk-ant-` and is shown only once) into your password manager.
+   1. Sign in to the Claude Console at `https://platform.claude.com/login` (the organization needs billing set up: credits or a payment method). Only an organization admin can create workspaces.
+   2. Open `https://platform.claude.com/settings/workspaces`, click Create workspace, name it `imicroseq-ask`, click Create workspace.
+   3. Monthly spend limit of `5` (USD). Open `https://platform.claude.com/settings/spend-limits`, under Workspace limits pick `imicroseq-ask` in the dropdown, click Set limit next to Monthly spend limit. If that page has no workspace dropdown: on the Workspaces page click `imicroseq-ask`, then Spend limits in the panel that opens, then Change limit under Monthly limit.
+   4. Open `https://platform.claude.com/settings/keys`, pick `imicroseq-ask` in the Workspace dropdown first (a key can't be moved to another workspace later), click Create key, name it `imicroseq-dashboard-staging`, click Create key. Copy the key (it starts with `sk-ant-` and is shown only once) into your password manager.
 2. **Bot check (Turnstile).**
    1. Cloudflare dashboard, account home, Turnstile (left menu; it may be under Application security), Add widget.
    2. Widget name `imicroseq-ask`. Hostnames: add `imicroseq-dashboard.bfjia.net` and `dashboard.imicroseq-dataportal.ca`. Widget mode: **Managed**. Pre-clearance: No. Create.
@@ -240,7 +240,7 @@ The two Turnstile values are Cloudflare's public test keys (always pass, nothing
 ### Watch, change, turn off
 
 - **Questions asked:** the Worker, Logs, search `ask`. One line per question: the question, `outcome`, Claude's `answer`, tokens `in` and `out`. Kept 7 days. `cached` = answered from the cache (free).
-- **Spend:** Claude Console, Usage (or Cost), workspace `imicroseq-ask`. Expect cents per month.
-- **Turn it off at once:** Claude Console, Settings, API keys, disable or delete the key. The page says "unavailable"; the rest of the site is unaffected. To turn it back on: a new key, step 1.4 and step 3.1.
+- **Spend:** the Claude Console's usage and cost pages, for the workspace `imicroseq-ask`. Expect cents per month.
+- **Turn it off at once:** `https://platform.claude.com/settings/keys`, Workspace `imicroseq-ask`, disable or delete the key. The page says "unavailable"; the rest of the site is unaffected. To turn it back on: a new key, step 1.4 and step 3.1.
 - **Rotate the key:** create a new key (step 1.4), store it (step 3.1), then delete the old key.
 - **Remove the page entirely:** revert its commit on `dev` (`git revert <commit>`) and publish (section 3); delete the secrets (`npx wrangler secret delete ANTHROPIC_API_KEY --env=""`, and the same for `TURNSTILE_SECRET_KEY` and `TURNSTILE_SITE_KEY`); delete the rate limit rule, the Turnstile widget and the Anthropic key.
