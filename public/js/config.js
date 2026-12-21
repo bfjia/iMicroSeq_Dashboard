@@ -10,6 +10,11 @@ export const API_DIRECT = 'https://arranger-environmental.imicroseq-dataportal.c
 export const HEDGE_MS = 4000;
 // Typical time (ms) the portal takes to answer directly when it is slow (measured Dec 2026: 3.8-5.5 s).
 export const PORTAL_SLOW_MS = 4600;
+// No answer at all after this (ms) -> give up: the home page and Sample breakdown show the backup numbers,
+// other panels an error. A slow but working portal can take about 10 s, so keep it well above that.
+export const PORTAL_TIMEOUT_MS = 20000;
+// Backup numbers, saved by the scheduled build (scripts/build-backup.mjs).
+export const BACKUP_FILE = 'data/backup.json';
 // Still loading after this (ms) -> show this message under the spinner, with a bar below it.
 // The bar is only an estimate: ~85% full when a direct answer is expected
 // (HEDGE_MS + PORTAL_SLOW_MS after loading started), then it creeps.
@@ -134,15 +139,21 @@ export const VIRAL_ASSAY = 'Reverse transcription polymerase chain reaction assa
 export const SARS2 = 'Severe acute respiratory syndrome coronavirus 2';
 export const SARS2_MAX = 2000; // SARS-CoV-2 values above this are dropped before averaging
 export const PMMOV = 'Pepper mild mottle virus';
+// Unit a combined view (City or Site "All") starts at, spelled as the portal stores it (without the [id]).
+export const VIRAL_UNIT = 'copies per mililiter (C/ml)';
 export const LOESS_SPAN = 0.2; // default for one site; viewers can change it on the page within the range below
 export const LOESS_SPAN_AREA = 0.1; // default when several sites are combined (city or site "All")
+export const COMPARE_LOESS_SPAN = 0.15; // default on Compare sites (compare.html)
 export const LOESS_SPAN_MIN = 0.05;
 export const LOESS_SPAN_MAX = 1;
 // Compare sites (compare.html): sites shown first, by site name. Names not in the data are skipped.
 // The viral loads "Compare" link puts the site on screen first, then these.
 // Most sites on one chart. Past the 8 PALETTE colours, sites reuse them with dashed lines.
 export const COMPARE_MAX_SITES = 15;
-export const COMPARE_SITES = ['Vancouver Iona Island', 'Edmonton Goldbar', 'Winnipeg North End', 'Toronto Ashbridges Bay', 'Montreal North'];
+export const COMPARE_SITES = [
+  'Vancouver Iona Island', 'Edmonton Goldbar', 'Winnipeg North End', 'Toronto Ashbridges Bay', 'Ottawa-ROPEC',
+  'Montreal North', 'Halifax Halifax',
+];
 
 // Chart colours, in order of use. Checked for colour-blind separation; if you
 // change them, keep at most 8 and re-check (see docs/ARCHITECTURE.md, "Charts").
@@ -158,7 +169,7 @@ export const MAP_VIRAL_MIN_SAMPLES = 10;
 // Map: every site also links to its records in the portal explorer (?filters=<SQON>).
 export const PORTAL_EXPLORER_URL = 'https://imicroseq-dataportal.ca/explorer/environmental';
 
-// ─── Find samples (beta page; public/js/ask.js) ─────────────────────────────
+// ─── Find samples (home page; public/js/ask.js) ─────────────────────────────
 // A question becomes portal filters: the Worker (POST /api/ask) asks Claude, the page matches the words to
 // stored values and links to the portal explorer. See docs/ARCHITECTURE.md, "Find samples".
 export const ASK_API = '/api/ask';
@@ -235,14 +246,6 @@ export const ASK_ID_FIELDS = {
 };
 // Number field for "sites serving over 100,000 people" (empty in the portal as of Dec 2026; the page says so).
 export const ASK_POPULATION_FIELD = 'water_catchment_area_human_population_measurement_value';
-// Example questions shown under the box (click to ask).
-export const ASK_EXAMPLES = [
-  'SARS-CoV-2 samples from the Banff site in Alberta',
-  'Flu samples from Nova Scotia in 2025',
-  'Hospital and long-term care samples in Ontario',
-  'PHAC-NWMP samples from Manitoba',
-  'Samples with pH data',
-];
 // Find samples download: every matching sample, every portal column plus the study ID, no row limit (the portal's
 // own download page stops at 22K). Through the Worker (POST /api/download), which checks Turnstile first.
 export const DOWNLOAD_API = '/api/download';

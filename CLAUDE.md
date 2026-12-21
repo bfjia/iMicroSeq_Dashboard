@@ -5,11 +5,13 @@ Proof-of-concept dashboard for the [Canadian iMicroSeq Data Portal](https://imic
 ## Hard constraints
 
 - Hosting is **Cloudflare Workers free tier**. No paid features (KV/D1/R2 not used; Cache API only).
-- Find samples (beta page) is the only paid call: Claude Haiku through the Worker, capped by a $5/month Anthropic workspace spend limit, behind Turnstile and a WAF rate limit (docs/SOP.md, section 10).
-- Data is fetched **live** from the portal GraphQL API wherever possible. Only viral loads are precomputed (Cloudflare Workers Builds, on push to main and on Mondays and Thursdays via the Worker cron and a deploy hook), because measurement values are text and can't be aggregated by the API.
+- Find samples (home page) is the only paid call: Claude Haiku through the Worker, capped by a $5/month Anthropic workspace spend limit, behind Turnstile and a WAF rate limit (docs/SOP.md, section 10).
+- Data is fetched **live** from the portal GraphQL API wherever possible. Viral loads and the backup numbers shown when the portal is down are precomputed (Cloudflare Workers Builds, on push to main and on Mondays and Thursdays via the Worker cron and a deploy hook), viral loads because measurement values are text and can't be aggregated by the API.
 - No domain names in code: all paths are relative. Domains live only in `wrangler.toml`.
 - Keep every existing disclaimer text on the pages word-for-word.
 - Code style: plain, minimal ("caveman") vanilla JS ES modules. No framework, no bundler, no new runtime dependencies.
+- Other public text (every page except where stated otherwise, such as `/analysis`) is concise and written for a general audience with limited scientific knowledge.
+- Analyses (`/analysis` page text, `public/analysis/index.json` entries, and the README, PLAN, PEAKS and any later write-up under analysis/) are written in concise scientific style, as in a journal article: Summary, Methods, Results, Limitations, References; past tense for methods and results; exact quantities with units, n and 95% intervals where available; descriptive headings; no conversational phrasing, second person or rhetorical questions.
 
 ## Layout
 
@@ -19,16 +21,21 @@ Proof-of-concept dashboard for the [Canadian iMicroSeq Data Portal](https://imic
 | `cf-worker/ask.ts` | Find samples, Worker half: Claude prompt, answer schema, Claude and Turnstile calls |
 | `public/js/config.js` | Every tunable (fields, labels, colours, thresholds, API URLs) |
 | `public/js/rules.js` | Data rules shared by browser and scheduled build |
+| `public/js/backup.js` | Home page and Sample breakdown queries, shared by browser and scheduled build; `orBackup()` shows `public/data/backup.json` if the portal fails or takes over 20 s |
 | `public/js/api.js` | `gql()` (proxy; also direct if the proxy fails or is slow), SQON helpers, `aliased()`/`aliasedMany()` multi-block queries, `fieldList()` |
 | `public/js/charts.js` | Vega-Lite config, panel loading/error states, data tables, URL state, footer |
 | `public/js/index.js`, `public/js/map.js` | At a Glance page |
 | `public/js/dashboard.js`, `public/js/viral.js` | Interactive Dashboard page |
 | `public/qa.html`, `public/js/qa.js` | Data quality checks page (not in the menu; linked from the dashboard footer) |
-| `public/beta.html` | Beta page at `/beta` (linked from no page): Find samples |
+| `public/beta.html` | Beta page at `/beta` (linked from no page): empty for now; old `#ask` and compare links redirect |
 | `public/compare.html`, `public/js/compare.js` | Compare sites at `/compare`: viral load trends at up to 15 sites, each as % of its own peak; linked from viral loads |
-| `public/js/ask.js` | Find samples (proof of concept), on the beta page: a question becomes portal filters via Claude Haiku, with a download of every matching sample |
+| `public/analysis.html`, `public/js/analysis.js` | Analyses at `/analysis` (linked from no page): list from `public/analysis/index.json`, `?a=<id>` loads `public/js/analysis-<id>.js` with its committed results file |
+| `public/js/analysis-loess-span.js` | LOESS span analysis page part: every number from `public/analysis/loess-span/results.json` and `public/analysis/loess-span/peaks.json` |
+| `analysis/loess-span/` | LOESS span analysis, run by hand, never in the build: `analysis/loess-span/snapshot.mjs` (freeze data), `analysis/loess-span/run.mjs` (results), `analysis/loess-span/lib.mjs` (smoothers), `analysis/loess-span/peaks.mjs` (check against clinical peaks, rules in `analysis/loess-span/PEAKS.md`), `analysis/loess-span/README.md` |
+| `public/js/ask.js` | Find samples (proof of concept), on the home page after Samples Captured Over Time: a question becomes portal filters via Claude Haiku, with a download of every matching sample |
 | `scripts/ask-check.mjs` | Live check of Find samples answers (~30 Claude calls, costs cents) |
 | `scripts/build-viral-loads.mjs` | Nightly build of `public/data/viral/` (gitignored) |
+| `scripts/build-backup.mjs` | Same build: `public/data/backup.json` (gitignored) |
 | `test/` | `node:test` unit tests, including a docs path check |
 
 ## Commands

@@ -2,10 +2,10 @@
 // with different units, labs and levels share one y axis (% of site peak).
 // Data: the scheduled build's site files in data/viral/ (scripts/build-viral-loads.mjs); nothing extra is built.
 // Browser globals are only touched inside functions and in the last lines, so the pure helpers import fine in Node.
-import { PALETTE, LOESS_SPAN, LOESS_SPAN_MIN, LOESS_SPAN_MAX, COMPARE_MAX_SITES } from './config.js';
+import { PALETTE, COMPARE_LOESS_SPAN, LOESS_SPAN_MIN, LOESS_SPAN_MAX, COMPARE_MAX_SITES } from './config.js';
 import { BLANK } from './rules.js';
 import {
-  BASE, ALL, PRESETS, toggle, fillSelect, getJSON, siteSeries, withTrend, parseSpan, rangeStart, pickOrganism, label, siteText,
+  BASE, ALL, PRESETS, toggle, fillSelect, getJSON, siteSeries, bestUnit, withTrend, parseSpan, rangeStart, pickOrganism, label, siteText,
   day, dateWindow, xScale, presetButtons, rangeNote, onDateBox, compareDefaults,
 } from './viral.js';
 import { embed, colorScale, panel, failed, dataTable, getParam, setParams } from './charts.js';
@@ -40,23 +40,12 @@ export function siteList(idx, now = Date.now()) {
   return sites;
 }
 
-// The site's unit with the most dates for this organism and gene (All: any gene), or null (no data).
-// Sites report in different units; scaling each to its own peak is what makes them comparable.
-export function bestUnit(file, organism, gene) {
-  const dates = {};
-  for (const [g, units] of Object.entries(file[organism] || {})) {
-    if (gene !== ALL && g !== gene) continue;
-    for (const [u, leaf] of Object.entries(units)) dates[u] = (dates[u] || 0) + leaf.d.length;
-  }
-  return Object.keys(dates).sort((a, b) => dates[b] - dates[a] || a.localeCompare(b))[0] ?? null;
-}
-
 // One site's series (sorted by date) -> its rows from `from` to `to` with the LOESS trend (fitted on the
 // whole series, or on the window only when full is false), all multiplied by 100 / the trend's highest value
 // in the window, so the trend peaks at 100. raw: not multiplied. LOESS is linear in y, so scaling after the
 // fit gives the same curve as scaling the data first.
 // peak is null when the window has no data; rows is empty when the trend is 0 throughout (nothing to scale).
-export function scaleToPeak(series, { from, to, span = LOESS_SPAN, full = true, raw = false }) {
+export function scaleToPeak(series, { from, to, span = COMPARE_LOESS_SPAN, full = true, raw = false }) {
   const visible = series.filter((d) => d.date >= from && d.date <= to);
   if (!visible.length) return { peak: null, rows: [] };
   const fitted = withTrend(visible, full ? series : visible, span);
@@ -168,7 +157,7 @@ function markup() {
           ${toggle('compare-log', 'Log scale', false)}
           <label class="viral-span-field"><span>LOESS span</span>
             <input type="number" id="compare-span" class="viral-date-cal-input viral-span-input"
-              min="${LOESS_SPAN_MIN}" max="${LOESS_SPAN_MAX}" step="0.05" value="${LOESS_SPAN}" /></label>
+              min="${LOESS_SPAN_MIN}" max="${LOESS_SPAN_MAX}" step="0.05" value="${COMPARE_LOESS_SPAN}" /></label>
         </div>
       </div>
     </div>
@@ -179,7 +168,7 @@ function markup() {
       <div id="compare-chart" class="viral-load-chart"></div>
     </div>
     <p class="explore-subtitle viral-load-smoothing-note">
-      Each line is one site's LOESS trend (polynomial degree 2, span <span id="compare-span-shown">${LOESS_SPAN}</span>), divided by that site's highest trend value between From and To, so 100% is each site's own peak.
+      Each line is one site's LOESS trend (polynomial degree 2, span <span id="compare-span-shown">${COMPARE_LOESS_SPAN}</span>), divided by that site's highest trend value between From and To, so 100% is each site's own peak.
       Lines compare timing and shape, not size: 100% at one site can be less virus than 20% at another.<br>
       Scaling removes the measurement unit (each site uses its unit with the most dates), but not differences in lab methods, gene targets or sampling between sites.
       Log scale shows fold change. Click a site in the legend to highlight it.
@@ -295,6 +284,8 @@ function compareSites(rootEl) {
     }
     if (token !== seq) return;
 
+    // Each site in its unit with the most dates: sites report in different units, and scaling each to its own peak
+    // is what makes them comparable.
     const per = chosen.map((s, i) => {
       const unit = loaded[i] && bestUnit(loaded[i], organism, gene);
       return { s, unit, series: unit ? siteSeries(loaded[i], organism, gene, unit, false) : [] };
@@ -309,7 +300,7 @@ function compareSites(rootEl) {
     const withData = per.filter((p) => p.series.length).length;
     rangeNote($('compare-range-note'), win, dates, withData === 1 ? 'This site has' : 'These sites have');
 
-    const span = st.span ?? LOESS_SPAN;
+    const span = st.span ?? COMPARE_LOESS_SPAN;
     $('compare-span').value = span;
     $('compare-span-shown').textContent = span;
     const rows = [];
@@ -371,7 +362,7 @@ function compareSites(rootEl) {
       sites: st.ids.join(',') || null,
       from: custom ? from : null,
       to: custom ? to : null,
-      span: st.span == null || st.span === LOESS_SPAN ? null : st.span,
+      span: st.span == null || st.span === COMPARE_LOESS_SPAN ? null : st.span,
       log: st.log ? '1' : null,
       raw: st.raw ? '1' : null,
     });
@@ -389,7 +380,8 @@ function compareSites(rootEl) {
   }
 
   function bind() {
-    $('compare-organism').onchange = (e) => { st.organism = e.target.value; keep(); update(); };
+    // A new organism starts at Gene Target All (gene names belong to one organism).
+    $('compare-organism').onchange = (e) => { Object.assign(st, { organism: e.target.value, gene: null }); keep(); update(); };
     $('compare-gene').onchange = (e) => { st.gene = e.target.value; keep(); update(); };
     $('compare-add').onchange = (e) => {
       if (e.target.value && st.ids.length < MAX_SITES) st.ids.push(e.target.value);
