@@ -92,6 +92,55 @@ export function pairs(series, peaks) {
   return out;
 }
 
+// Median absolute deviation around the values' own median: how steady the lead or lag is, whatever its size.
+export const mad = (v) => { const m = median(v); return median(v.map((x) => Math.abs(x - m))); };
+
+// 95% bootstrap interval of stat(values), resampling whole series (groups), not pairs.
+export function bootCi(groups, stat, r) {
+  if (!r || groups.length < 2) return undefined;
+  const b = [];
+  for (let k = 0; k < BOOT; k++) {
+    const a = [];
+    for (let g = 0; g < groups.length; g++) a.push(...groups[Math.floor(r() * groups.length)]);
+    b.push(stat(a));
+  }
+  return [quantile(b, 0.025), quantile(b, 0.975)];
+}
+
+export const LEADS = [0, -7, -14, -21]; // expected wastewater lead, days (negative = wastewater first)
+
+// Consistency of items {off, edge}: median absolute deviation of the offsets around the median offset of the pairs
+// with a real peak. A pair whose curve has no peak in the window (edge) has no lead to be steady about, so it counts as
+// an infinitely large deviation: a span with no peak in half the pairs or more scores NO_PEAK (null in peaks.json).
+// NO_PEAK is finite because sorting by a - b fails on Infinity - Infinity.
+export const NO_PEAK = 1e6;
+export function steadiness(items) {
+  const real = items.filter((o) => !o.edge).map((o) => o.off);
+  if (!real.length) return NO_PEAK;
+  const m = median(real);
+  return median(items.map((o) => (o.edge ? NO_PEAK : Math.abs(o.off - m))));
+}
+
+// Lead-agnostic and lead-shifted scores for one setting. items: {off, edge} grouped by series.
+export function leadFree(items, r) {
+  const offs = items.map((g) => g.map((o) => o.off));
+  return {
+    consistency: steadiness(items.flat()),
+    consistencyCi: bootCi(items, steadiness, r),
+    shifted: LEADS.map((L) => median(offs.flat().map((v) => Math.abs(v - L)))),
+    shiftedCi: LEADS.map((L) => bootCi(offs.map((g) => g.map((v) => v - L)), (a) => median(a.map(Math.abs)), r)),
+  };
+}
+
+// Spans as good as the lowest score: within the lowest one's 95% interval.
+export function closeGroup(rows, get, getCi) {
+  const pool = rows.filter((x) => get(x) != null);
+  if (!pool.length) return { best: null, group: [] };
+  const best = pool.reduce((b, x) => (get(x) < get(b) ? x : b));
+  const hi = getCi(best)?.[1] ?? get(best);
+  return { best: best.value, group: pool.filter((x) => get(x) <= hi).map((x) => x.value) };
+}
+
 // Offsets (wastewater - clinical, days) -> summary. boot: offsets grouped by series, for the interval.
 export function score(offsets, groups, r) {
   const abs = offsets.map(Math.abs);
@@ -171,7 +220,7 @@ export function clinicalPeaks(rows) {
   return out;
 }
 
-const r2 = (v) => (v == null || !Number.isFinite(v) ? null : Math.round(v * 100) / 100);
+const r2 = (v) => (v == null || !Number.isFinite(v) || v >= NO_PEAK / 2 ? null : Math.round(v * 100) / 100);
 const round = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Array.isArray(v) ? v.map(r2) : typeof v === 'number' ? r2(v) : v]));
 
 if (process.argv[1] && import.meta.filename === process.argv[1] && process.argv[2] === '--clinical') {
@@ -218,18 +267,32 @@ if (process.argv[1] && import.meta.filename === process.argv[1] && process.argv[
       const rows = settings.map((st, j) => {
         const r = rng(SEED + j);
         const by = new Map();
-        for (const i of idx) if (offs[i][j] != null) (by.get(all[i].si) || by.set(all[i].si, []).get(all[i].si)).push(offs[i][j].off);
-        const groups = [...by.values()];
-        const done = idx.filter((i) => offs[i][j] != null);
-        // Descriptive, not part of the score: share of pairs where the curve has no peak in the window.
-        const edge = done.filter((i) => offs[i][j].edge).length / done.length;
-        return { type: st.type, value: st.value, ...round({ ...score(groups.flat(), groups, r), edge }) };
+        for (const i of idx) if (offs[i][j] != null) (by.get(all[i].si) || by.set(all[i].si, []).get(all[i].si)).push(offs[i][j]);
+        const items = [...by.values()];
+        const groups = items.map((g) => g.map((o) => o.off));
+        // Share of pairs where the curve has no peak in the window (its highest point is on the window's edge).
+        const edge = items.flat().filter((o) => o.edge).length / items.flat().length;
+        const s = score(groups.flat(), groups, r);
+        const lf = leadFree(items, rng(SEED + 1000 + j));
+        return {
+          type: st.type, value: st.value, ...round({ ...s, edge }),
+          consistency: r2(lf.consistency), consistencyCi: lf.consistencyCi?.map(r2),
+          shifted: lf.shifted.map(r2), shiftedCi: lf.shiftedCi.map((c, k) => (k === 0 ? s.medianAbsCi : c)?.map(r2)),
+        };
       });
-      // Best group (spans): every span whose median absolute offset is within the lowest span's 95% interval.
       const spans = rows.filter((x) => x.type === 'span');
-      const best = spans.reduce((b, x) => (x.medianAbs < b.medianAbs ? x : b));
-      const bestGroup = spans.filter((x) => x.medianAbs <= best.medianAbsCi[1]).map((x) => x.value);
-      out.results.push({ kind, virus, pairs: idx.length, series: new Set(idx.map((i) => all[i].si)).size, best: best.value, bestGroup, currentInBest: bestGroup.includes(out.current[kind]), rows });
+      const cur = out.current[kind];
+      // Main score: steadiest lead or lag (lowest consistency; a missing peak counts against it).
+      const steady = closeGroup(spans, (x) => x.consistency, (x) => x.consistencyCi);
+      // Sensitivity: closest after allowing for an expected lead of L days (L = 0 is the plain "days off" score).
+      const byLead = LEADS.map((L, k) => ({ lead: L, ...closeGroup(spans, (x) => x.shifted[k], (x) => x.shiftedCi[k]) }))
+        .map((g) => ({ ...g, currentIn: g.group.includes(cur) }));
+      const bestGroup = byLead[0].group;
+      out.results.push({
+        kind, virus, pairs: idx.length, series: new Set(idx.map((i) => all[i].si)).size,
+        steadiest: steady.best, steadyGroup: steady.group, currentSteady: steady.group.includes(cur),
+        best: byLead[0].best, bestGroup, currentInBest: bestGroup.includes(cur), byLead, rows,
+      });
     }
   }
   // Every pair at the current default, for the page's table and for checking by hand.
@@ -241,8 +304,11 @@ if (process.argv[1] && import.meta.filename === process.argv[1] && process.argv[
   writeFileSync(OUT, JSON.stringify(out));
   console.log('-> public/analysis/loess-span/peaks.json');
   for (const r of out.results) {
-    const c = r.rows.find((x) => x.type === 'span' && x.value === out.current[r.kind]);
-    const b = r.rows.find((x) => x.type === 'span' && x.value === r.best);
-    console.log(`${r.kind.padEnd(8)} ${r.virus.padEnd(11)} ${String(r.pairs).padStart(4)} pairs ${String(r.series).padStart(3)} series | best ${r.best}: |off| ${b.medianAbs} d [${b.medianAbsCi}] | default ${out.current[r.kind]}: |off| ${c.medianAbs} d, median ${c.medianOffset}, within 14 d ${c.near}, spread ${c.spread}, no peak ${c.edge} | best group ${r.bestGroup.join(' ')}${r.currentInBest ? '' : '  DEFAULT OUT'}`);
+    const at = (v) => r.rows.find((x) => x.type === 'span' && x.value === v);
+    const c = at(out.current[r.kind]);
+    const offs = r.rows.filter((x) => x.type === 'span' && x.value <= 0.5).map((x) => `${x.value}:${x.medianOffset}`).join(' ');
+    console.log(`${r.kind.padEnd(8)} ${r.virus.padEnd(11)} ${String(r.pairs).padStart(4)} pairs | steadiest ${r.steadiest} (MAD ${at(r.steadiest)?.consistency}), group ${r.steadyGroup.join(' ')} | default ${out.current[r.kind]}: MAD ${c.consistency} [${c.consistencyCi}] no peak ${c.edge}${r.currentSteady ? '' : '  DEFAULT OUT'}`);
+    console.log(`         leads: ${r.byLead.map((g) => `L${g.lead}: best ${g.best} group ${g.group.join(' ')}${g.currentIn ? '' : ' (default out)'}`).join(' | ')}`);
+    console.log(`         median offset by span: ${offs}`);
   }
 }

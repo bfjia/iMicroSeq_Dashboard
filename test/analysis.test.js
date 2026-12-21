@@ -7,9 +7,9 @@ import { loess } from '../public/js/viral.js';
 import { pick } from '../public/js/analysis.js';
 import {
   zoneRanges, rangeText, spansText, lengthBins, seriesDays, seriesNames, seriesKey, siteSentence, median, pct, signed,
-  clinicalRows, bestWindow, clinicalSentence,
+  clinicalRows, bestWindow, clinicalSentence, leadText,
 } from '../public/js/analysis-loess-span.js';
-import { covers, peaksFor, seasonDays, peakDay, score, day, iso, parseRvd, seasonOf, clinicalPeaks, RVD_FILES } from '../analysis/loess-span/peaks.mjs';
+import { covers, peaksFor, seasonDays, peakDay, score, day, iso, parseRvd, seasonOf, clinicalPeaks, RVD_FILES, steadiness, closeGroup, NO_PEAK } from '../analysis/loess-span/peaks.mjs';
 
 const ROOT = join(import.meta.dirname, '..');
 
@@ -188,18 +188,34 @@ test('peaks: score gives median, absolute median, share near, spread and an inte
   assert.equal(score([5], [[5]], rng(1)).medianAbsCi, undefined); // one series: no interval
 });
 
-test('clinical page helpers: rows, best window and sentence', () => {
-  const row = (type, value, medianAbs, medianOffset = 0) => ({ type, value, medianAbs, medianOffset, near: 0.5, edge: 0.25, pairs: 4, medianAbsCi: [1, 9] });
-  const r = { kind: 'site', virus: 'RSV', pairs: 4, series: 2, best: 0.1, bestGroup: [0.1], currentInBest: false,
-    rows: [row('span', 0.1, 5), row('span', 0.2, 20, 18), row('span', 0.6, 40), row('window', 28, 9), row('window', 56, 7)] };
+test('clinical page helpers: rows, steadiest window, sentence and lead text', () => {
+  const row = (type, value, consistency, medianOffset = 0) => ({ type, value, consistency, medianOffset, medianAbs: 3, shifted: [3, 4, 5, 6], near: 0.5, edge: 0.25, pairs: 4, consistencyCi: [1, 9] });
+  const byLead = [0, -7, -14, -21].map((lead, k) => ({ lead, best: 0.1, group: k < 2 ? [0.1, 0.2] : [0.1], currentIn: k < 2 }));
+  const r = { kind: 'site', virus: 'RSV', pairs: 4, series: 2, steadiest: 0.1, steadyGroup: [0.1, 0.2], currentSteady: true, byLead,
+    rows: [row('span', 0.1, 5), row('span', 0.2, 8, -12), row('span', 0.6, null), row('window', 28, 9), row('window', 56, 7), row('window', 365, null)] };
   const P = { results: [r, { ...r, virus: 'All' }] };
-  assert.deepEqual(clinicalRows(P, 'site', 0.5).map((x) => x.span), [0.1, 0.2]);
-  assert.equal(bestWindow(r).value, 56);
+  const rows = clinicalRows(P, 'site', 0.5);
+  assert.deepEqual(rows.map((x) => x.span), [0.1, 0.2]);
+  assert.equal(rows[1].lead14, 5);
+  assert.equal(bestWindow(r).value, 56); // a window with no peak (null) never wins
   const s = clinicalSentence(r, 0.2, [0.1, 0.2, 0.6]);
-  assert.match(s, /18 days after/);
-  assert.match(s, /0\.2 is not among the closest \(span 0\.1\)/);
-  assert.match(s, /25%/);
-  assert.match(s, /56 days/);
+  assert.match(s, /0\.2 is among the steadiest \(spans 0\.1 to 0\.2\): its lead or lag varies by a median 8 days/);
+  assert.match(s, /12 days before/);
+  assert.match(s, /window: 56 days/);
+  const out = clinicalSentence({ ...r, currentSteady: false, steadyGroup: [0.1] }, 0.2, [0.1, 0.2, 0.6]);
+  assert.match(out, /not among the steadiest \(span 0\.1\): in 25% of cases/);
+  assert.match(leadText(r, 0.2), /as close only with no lead or a 7-day lead\.$/);
+  assert.match(leadText({ ...r, byLead: byLead.map((g) => ({ ...g, currentIn: true })) }, 0.2), /as close whatever the lead/);
+});
+
+test('peaks: steadiness ignores a constant lead, and a missing peak counts against it', () => {
+  const o = (off, edge = false) => ({ off, edge });
+  assert.equal(steadiness([o(-20), o(-20), o(-20)]), 0);
+  assert.equal(steadiness([o(-20), o(-10), o(0)]), 10);
+  assert.equal(steadiness([o(5), o(42, true), o(42, true)]), NO_PEAK); // no peak in most pairs
+  assert.equal(steadiness([o(5), o(5), o(42, true)]), 0);
+  const g = closeGroup([{ value: 0.1, s: 5, ci: [3, 8] }, { value: 0.2, s: 7 }, { value: 0.3, s: 9 }, { value: 0.4, s: null }], (x) => x.s, (x) => x.ci);
+  assert.deepEqual(g, { best: 0.1, group: [0.1, 0.2] });
 });
 
 test('clinical peaks: parsing, seasons, and a rebuild from the saved PHAC files matches clinical-peaks.json', () => {
@@ -222,6 +238,8 @@ test('clinical-peaks.json and peaks.json are well formed and consistent', () => 
   const P = JSON.parse(readFileSync(f, 'utf8'));
   for (const r of P.results) {
     assert.ok(r.bestGroup.includes(r.best));
+    assert.ok(r.steadiest == null || r.steadyGroup.includes(r.steadiest));
+    assert.equal(r.currentSteady, r.steadyGroup.includes(P.current[r.kind]));
     assert.equal(r.currentInBest, r.bestGroup.includes(P.current[r.kind]));
   }
 });

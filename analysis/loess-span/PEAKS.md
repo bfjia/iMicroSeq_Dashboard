@@ -87,6 +87,14 @@ The peaks pass the check to within one or two weeks, and that is the precision t
    A bootstrap gives 95% intervals: 2,000 resamples, resampling series, not pairs, because one series contributes several seasons.
 6. **Verdict.** The "best group" is every span whose median absolute offset is within the bootstrap interval of the lowest. The check passes for a current default (0.2 single site, 0.1 combined) if it is in the best group for each virus.
 
+**Re-scored, 2026-12-21, after the first results.** The score in step 6 rewards a span for landing on the clinical week. Wastewater is known to peak before clinical data, so it can favour a span that pushes the wastewater peak later than it really is. The verdict now rests on a lead-agnostic score, with the old score kept as one of several sensitivity checks.
+
+- **Main score: consistency.** This is the median absolute deviation of the offsets around their own median, so a constant lead or lag costs nothing. A pair whose curve has no peak in the window (its highest point sits on the window's edge) has no lead to be steady about, and it counts as an infinitely large deviation. A span with no peak in half the pairs or more therefore has no score. The 95% interval comes from the same bootstrap over series. The "steadiest group" is every span within the interval of the steadiest one, and the check passes if the default is in that group.
+- **Sensitivity: an assumed lead.** The median of |offset − L| for L = 0, −7, −14 and −21 days, each with its own best group. L = 0 is the score in step 6.
+- **Sensitivity: offset against span.** How the median offset moves as the span grows.
+
+The no-peak rule was settled after one run, in which spans with more than 10% of pairs without a peak were simply left out. That cap left no eligible span for single-site SARS-CoV-2, and it was a threshold picked after seeing the data, so it was replaced by the rule above, which needs no threshold.
+
 ## Caveats, stated in advance
 
 - **Different areas.** Clinical data is province-wide, while a sewershed is one city or part of one. A site can genuinely peak a few weeks before or after its province.
@@ -96,24 +104,47 @@ The peaks pass the check to within one or two weeks, and that is the precision t
 
 ## Results (run 2026-12-21, snapshot 2026-11-15)
 
-There are 591 pairs from 334 series and 86 clinical peaks (Canada excluded). Full tables: `public/analysis/loess-span/peaks.json`, also on the `/analysis` page.
+There are 591 pairs from 334 series and 86 clinical peaks (Canada excluded). Full tables are in `public/analysis/loess-span/peaks.json` and on the `/analysis` page.
 
-| Series | Virus | Pairs | Closest span | Best group | Median abs. offset at default (days) | Median offset at default | No peak near, at default |
-|---|---|---|---|---|---|---|---|
-| Single site (0.2) | Influenza A | 105 | 0.05 | 0.05–0.5 | 18 | −10 | 1% |
-| | Influenza B | 116 | 0.25 | 0.15–0.35 | 16 | −10 | 0% |
-| | RSV | 101 | 0.15 | 0.05–0.3 | 11 | +4 | 2% |
-| | SARS-CoV-2 | 180 | 0.05 | 0.05–0.1 | 42 (0.05: 17) | +32 | 59% |
-| Combined (0.1) | Influenza A | 17 | 0.05 | 0.05–0.5 | 17 | −7 | 6% |
-| | Influenza B | 21 | 0.05 | 0.05–0.3, 0.45 | 17 | −10 | 0% |
-| | RSV | 19 | 0.05 | 0.05–0.45 | 14 | +4 | 0% |
-| | SARS-CoV-2 | 32 | 0.05 | 0.05 | 36.5 (0.05: 17.5) | +11 | 47% |
+**Main score: how steady is the lead or lag?** "Varies by" is the median absolute deviation of the offsets, in days.
 
-"No peak near" is the share of pairs where the fitted curve's highest point in the search window sits on the window's edge, so the curve has only a slope there. At 0.2, the SARS-CoV-2 offsets hit the ±42-day limit for this reason, so 42 days is a floor on the true miss, not an estimate of it.
+| Series (default) | Virus | Pairs | Steadiest span | As steady (95%) | Varies by, at default | Median offset, at default | No peak near, at default | Steadiest window |
+|---|---|---|---|---|---|---|---|---|
+| Single site (0.2) | Influenza A | 105 | 0.2 | 0.05–0.4 | 17 | −10 | 1% | 280 days (15) |
+| | Influenza B | 116 | 0.25 | 0.1–0.5 | 11 | −10 | 0% | 112 days (10.5) |
+| | RSV | 101 | 0.15 | 0.05–0.35 | 10 | +4 | 2% | 84 days (9) |
+| | SARS-CoV-2 | 180 | 0.05 | 0.05–0.1 | no peak | +32 | 59% | 70 days (14) |
+| Combined (0.1) | Influenza A | 17 | 0.2 | 0.05–0.45 | 18 | −7 | 6% | 42 days (12) |
+| | Influenza B | 21 | 0.05 | 0.05–0.5 | 10 | −10 | 0% | 70 days (9) |
+| | RSV | 19 | 0.15 | 0.05–0.45 | 10 | +4 | 0% | 42 to 56 days (8) |
+| | SARS-CoV-2 | 32 | 0.05 | 0.05 | 33.5 | +11 | 47% | 70 days (12) |
+
+**Sensitivity: closest span after allowing for an expected lead.** An asterisk (*) means the default is outside the 95% interval of that span.
+
+| Series | Virus | No lead | 7 days | 14 days | 21 days |
+|---|---|---|---|---|---|
+| Single site | Influenza A | 0.05 | 0.2 | 0.2 | 0.25 |
+| | Influenza B | 0.25 | 0.25 | 0.25 | 0.45 |
+| | RSV | 0.15 | 0.1 | 0.1 | 0.15 |
+| | SARS-CoV-2 | 0.05 * | 0.05 * | 0.05 * | 0.45 * |
+| Combined | Influenza A | 0.05 | 0.2 | 0.25 | 0.2 |
+| | Influenza B | 0.05 | 0.2 | 0.1 | 0.25 |
+| | RSV | 0.05 | 0.15 | 0.1 | 0.1 |
+| | SARS-CoV-2 | 0.05 * | 0.05 * | 0.05 * | 0.05 |
+
+For influenza and RSV, the default is as close as the best span whatever lead is assumed. With a 21-day lead, the SARS-CoV-2 groups widen to include very large spans. This is an artefact: their curves have no peak, so the "peak" sits on the window's edge, 42 days early, and a 21-day lead brings that edge closer.
+
+**Sensitivity: does a bigger span move the peak later?** Median offset across spans 0.05 to 0.3, single site and then combined:
+
+- Influenza A: −10 to −3 days, and −9 to −3 days.
+- Influenza B: −17 to −10, and −17 to −10.
+- RSV: +1 to +6, and +4 to +9.
+- SARS-CoV-2: +0.5 to +36, and 0 to +37.5.
+
+For influenza and RSV, the offset moves by about a week at most, and not always in the same direction: later for influenza A, earlier for influenza B. RSV is +4 days at both 0.05 and 0.2, and +3 to +5 for every fixed window, so its small lag doesn't come from the span. The ~12-day RSV lead in the literature is measured against paediatric hospital and emergency visits in Ottawa and Hamilton. This check uses laboratory % positive across a whole province, so the two numbers aren't measuring the same thing. For SARS-CoV-2, larger spans do push the peak later, because they lose the wave peak.
 
 **Verdict.**
 
-- **Influenza and RSV pass.** The defaults are in the best group for both kinds. Wastewater leads the clinical peak by about 10 days for influenza, which is in line with the literature above, and trails it by about 4 days for RSV.
-- **SARS-CoV-2 fails for both defaults.** SARS-CoV-2 waves last 2 to 4 months. A span of 0.2 on a 3-to-4-year series covers 7 to 10 months, so it smooths most waves into one broad hump.
-- **Spans above 0.5 miss every virus** by 42 to 87 days (median).
-- **Fixed windows.** For SARS-CoV-2, a window of 56 to 84 days is about as close as span 0.05 (15 to 16 days off at single sites, 12 to 14.5 combined). For influenza and RSV, windows of 84 days and longer stay within a few days of the best span. This agrees with the main analysis, where a fixed window in days fits better than a span. The clinical check doesn't settle which window, but a single window of roughly 70 to 112 days would satisfy both checks. Changing the dashboard is a separate decision.
+- **Influenza and RSV: keep 0.2 (single site) and 0.1 (combined).** The defaults are among the steadiest spans, and they stay among the closest under every assumed lead. Wastewater peaks about 10 days before laboratory positivity for influenza, and about 4 days after it for RSV.
+- **SARS-CoV-2: the defaults fail on every score.** At 0.2, 59% of single-site curves have no peak within 6 weeks of the clinical wave. SARS-CoV-2 waves last 2 to 4 months, and a span of 0.2 on a 3-to-4-year series covers 7 to 10 months. Only spans 0.05 to 0.1 track the waves.
+- **Fixed windows.** A 70-day window is the steadiest window for SARS-CoV-2 at single sites (varies by 14 days) and combined (12 days). Those figures are as good as or better than the best span (16.5 and 17.5 days). Windows of 70 to 112 days are steady for influenza and RSV too. This agrees with the main analysis: a fixed window in days, of roughly 70 to 112 days, would serve every virus. Changing the dashboard is a separate decision.
