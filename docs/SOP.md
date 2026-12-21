@@ -114,7 +114,7 @@ Rerun an analysis (only when wanted: results are meant to stay frozen). LOESS sp
 
 1. `npm run build:data` if `public/data/viral/` is missing or older than wanted.
 2. `node analysis/loess-span/snapshot.mjs` (freezes today's data in `analysis/loess-span/snapshot/`).
-3. `node analysis/loess-span/run.mjs` (a few minutes). It rewrites `public/analysis/loess-span/results.json`, `public/analysis/loess-span/series.csv` and the date in `public/analysis/index.json`.
+3. `node analysis/loess-span/run.mjs` (a few minutes). It rewrites `public/analysis/loess-span/results.json`, `public/analysis/loess-span/series.csv` and the date in `public/analysis/index.json`. Then `node analysis/loess-span/peaks.mjs` (seconds) rewrites `public/analysis/loess-span/peaks.json`, the check against clinical peaks.
 4. Update the numbers in [analysis/loess-span/README.md](../analysis/loess-span/README.md), check `/analysis` locally (section 2), `npm test`, publish (section 3).
 
 Rotate a key: map key, get a new one from CARTO, run `npx wrangler secret put CARTO_API_KEY --env=""`, update `.dev.vars`. Deploy hook: delete it (Settings, Build, Deploy Hooks), create a new one, store it again (section 3, first deploy, step 5).

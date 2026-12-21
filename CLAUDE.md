@@ -28,8 +28,8 @@ Proof-of-concept dashboard for the [Canadian iMicroSeq Data Portal](https://imic
 | `public/beta.html` | Beta page at `/beta` (linked from no page): empty for now; old `#ask` and compare links redirect |
 | `public/compare.html`, `public/js/compare.js` | Compare sites at `/compare`: viral load trends at up to 15 sites, each as % of its own peak; linked from viral loads |
 | `public/analysis.html`, `public/js/analysis.js` | Analyses at `/analysis` (linked from no page): list from `public/analysis/index.json`, `?a=<id>` loads `public/js/analysis-<id>.js` with its committed results file |
-| `public/js/analysis-loess-span.js` | LOESS span analysis page part: every number from `public/analysis/loess-span/results.json` |
-| `analysis/loess-span/` | LOESS span analysis, run by hand, never in the build: `analysis/loess-span/snapshot.mjs` (freeze data), `analysis/loess-span/run.mjs` (results), `analysis/loess-span/lib.mjs` (smoothers), `analysis/loess-span/README.md` |
+| `public/js/analysis-loess-span.js` | LOESS span analysis page part: every number from `public/analysis/loess-span/results.json` and `public/analysis/loess-span/peaks.json` |
+| `analysis/loess-span/` | LOESS span analysis, run by hand, never in the build: `analysis/loess-span/snapshot.mjs` (freeze data), `analysis/loess-span/run.mjs` (results), `analysis/loess-span/lib.mjs` (smoothers), `analysis/loess-span/peaks.mjs` (check against clinical peaks, rules in `analysis/loess-span/PEAKS.md`), `analysis/loess-span/README.md` |
 | `public/js/ask.js` | Find samples (proof of concept), on the home page after Samples Captured Over Time: a question becomes portal filters via Claude Haiku, with a download of every matching sample |
 | `scripts/ask-check.mjs` | Live check of Find samples answers (~30 Claude calls, costs cents) |
 | `scripts/build-viral-loads.mjs` | Nightly build of `public/data/viral/` (gitignored) |

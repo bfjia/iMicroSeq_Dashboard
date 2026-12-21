@@ -10,6 +10,7 @@ Which LOESS span should the viral load charts use, and does any other smoother b
 - **LOESS stays.** No alternative passes the bar that was set in advance (at least 10% lower held-out error in more than half the series, and no worse at peaks). The closest is the penalized smoother: 4.7% lower median error, and at least 10% better in 34% of series.
 - **A span is a share of the points, not a length of time.** Longer series need smaller spans (Spearman −0.58 between best span and length), but the best window in days barely changes (−0.21). One 140-day window for every single-site series has a median relative error of 1.15× and 1.67× at the worst 10% of series. One span of 0.15 gives 1.19× and 2.38×. The best window is 112 to 168 days for SARS-CoV-2, influenza and RSV, while the best span ranges from 0.1 to 0.3. Switching the dashboard to a fixed window in days is a separate decision. The dashboard code is unchanged.
 - **Peaks and the latest weeks** (simulation): the peak date is closest at span 0.2 (median 8 days off). It is 12 days off at 0.05 and 25 to 45 days off at 0.5 and above. At 0.2, the trend at the latest date moves by a median 36% of the series mean once 4 more weeks of data arrive.
+- **Checked against clinical peaks** ([PEAKS.md](PEAKS.md), [peaks.mjs](peaks.mjs)): the wastewater trend's peak is compared with the week of highest test positivity in the same province, from PHAC laboratory surveillance for 2023-24 to 2025-26. There are 591 season peaks across 334 series. For influenza A, influenza B and RSV, the defaults (0.2 for one site, 0.1 combined) are among the closest spans: their peaks come a median 10 days before (influenza) to 4 days after (RSV) the clinical peak. **SARS-CoV-2 is the exception.** Its waves are shorter than a span of 0.2 on a multi-year series, so at 0.2 the curve has no peak near the clinical one in 59% of cases. Only 0.05 to 0.1 track its waves (median 17 to 21 days off, against 42 at 0.2). Fixed windows of 56 to 84 days do as well for SARS-CoV-2 and keep influenza and RSV close too. This is a second argument, after point 6 above, for a fixed window in days rather than a span.
 
 ## Method
 
@@ -31,6 +32,7 @@ npm run build:data                       # only if public/data/viral/ is missing
 node analysis/loess-span/snapshot.mjs    # freeze today's data: snapshot/<date>.json.gz
 node analysis/loess-span/run.mjs         # a few minutes; newest snapshot unless one is named
 node analysis/loess-span/run.mjs --summary   # redo only the summary from raw/ (seconds)
+node analysis/loess-span/peaks.mjs       # check against clinical peaks (about 10 s): peaks.json
 LIMIT=40 node analysis/loess-span/run.mjs     # quick trial on 40 series: overwrites results.json but not raw/, so run --summary afterwards
 ```
 
@@ -48,4 +50,9 @@ All the settings are at the top of [run.mjs](run.mjs), and they were fixed befor
 | `raw/` | Per-series results cached by the full run (4.9 MB, rebuilt by `run.mjs`) |
 | `public/analysis/loess-span/results.json` | Summary the page reads |
 | `public/analysis/loess-span/series.csv` | One row per series: best span, zone, best window, GCV/AICc and replicate spans, relative error at every span |
+| [PEAKS.md](PEAKS.md) | Literature on wastewater versus clinical peaks, and the rules for the clinical check, written before comparing |
+| [reference/clinical-peaks.json](reference/clinical-peaks.json) | Clinical peaks by province or region, virus and season, derived from PHAC data (sources inside); `peaks.mjs --clinical` rebuilds it |
+| `reference/RVD_WeeklyData_<season>.csv` | PHAC's weekly laboratory data for 2023-24 to 2025-26, saved unchanged (URLs in [PEAKS.md](PEAKS.md)) |
+| [peaks.mjs](peaks.mjs) | Clinical check: wastewater peak per span and window against those peaks |
+| `public/analysis/loess-span/peaks.json` | Clinical check results the page reads |
 | `public/analysis/index.json` | List of analyses on `/analysis`; `run.mjs` updates this analysis' entry |

@@ -1807,6 +1807,20 @@ a {
   background: #f7f8fc;
 }
 
+/* Current default not among the closest spans (clinical peaks table) */
+.analysis-table tr.analysis-flag td {
+  background: #fdf0e9;
+}
+
+.analysis-text ul {
+  margin: 0.25rem 0 0.75rem;
+  padding-left: 1.25rem;
+}
+
+.analysis-text li {
+  margin: 0.25rem 0;
+}
+
 .analysis-table tr.analysis-pass td {
   background: #e3e8fc;
   font-weight: 600;

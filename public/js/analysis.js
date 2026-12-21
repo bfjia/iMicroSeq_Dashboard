@@ -49,7 +49,7 @@ function analyses(navEl, rootEl) {
       import(`./analysis-${entry.id}.js`),
       getJSON(`analysis/${entry.id}/results.json?v=${encodeURIComponent(entry.ranAt)}`),
     ]);
-    mod.render(rootEl, results, entry);
+    await mod.render(rootEl, results, entry);
   });
 }
 

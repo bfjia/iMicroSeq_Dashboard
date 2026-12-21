@@ -163,9 +163,9 @@ ask.js: words -> stored values (live), chips, SQON (api.js helpers), count, port
 | `public/beta.html` | Beta page (hidden): empty for now; old `#ask` and compare links redirect |
 | `public/compare.html`, `public/js/compare.js` | Compare sites page |
 | `public/analysis.html`, `public/js/analysis.js` | Analyses page (hidden): list of analyses, loads the chosen one's page part |
-| `public/js/analysis-loess-span.js` | LOESS span analysis: draws `public/analysis/loess-span/results.json` |
+| `public/js/analysis-loess-span.js` | LOESS span analysis: draws `public/analysis/loess-span/results.json` and `public/analysis/loess-span/peaks.json` |
 | `public/analysis/` | Analysis results, committed: `public/analysis/index.json` (the list), one folder per analysis |
-| `analysis/loess-span/` | LOESS span analysis: plan, snapshot and run scripts, frozen data, README (run by hand) |
+| `analysis/loess-span/` | LOESS span analysis: plan, snapshot and run scripts, frozen data, clinical peaks check (`analysis/loess-span/peaks.mjs`, `analysis/loess-span/reference/clinical-peaks.json`), README (run by hand) |
 | `public/js/ask.js` | Find samples (home page): question -> portal filters |
 | `public/js/viral.js` | Viral loads panel (styles are in `public/styles.css`) |
 | `public/js/config.js` | Every setting a maintainer changes |

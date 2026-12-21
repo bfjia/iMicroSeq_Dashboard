@@ -7,7 +7,9 @@ import { loess } from '../public/js/viral.js';
 import { pick } from '../public/js/analysis.js';
 import {
   zoneRanges, rangeText, spansText, lengthBins, seriesDays, seriesNames, seriesKey, siteSentence, median, pct, signed,
+  clinicalRows, bestWindow, clinicalSentence,
 } from '../public/js/analysis-loess-span.js';
+import { covers, peaksFor, seasonDays, peakDay, score, day, iso, parseRvd, seasonOf, clinicalPeaks, RVD_FILES } from '../analysis/loess-span/peaks.mjs';
 
 const ROOT = join(import.meta.dirname, '..');
 
@@ -140,4 +142,86 @@ test('analysis page: every analysis listed has its page module and results file'
   // The span page reads one in-zone flag and one error per span for every series.
   const r = JSON.parse(readFileSync(join(ROOT, 'public/analysis/loess-span/results.json'), 'utf8'));
   for (const s of r.series) assert.ok(s.inZone.length === r.settings.spans.length && s.rel.length === r.settings.spans.length);
+});
+
+// ─── Checked against clinical peaks ───────────────────────────────────────────
+
+test('peaks: day and iso round-trip, seasons run late August to late August', () => {
+  assert.equal(iso(day('2025-02-12')), '2025-02-12');
+  const [a, b] = seasonDays('2024-25');
+  assert.equal(iso(a), '2024-08-27');
+  assert.equal(iso(b), '2025-08-26');
+});
+
+test('peaks: own province first, region only when the province has none for that virus', () => {
+  const P = [{ geo: 'Alberta', virus: 'SARS-CoV-2' }, { geo: 'Prairies', virus: 'SARS-CoV-2' }, { geo: 'Prairies', virus: 'RSV' }, { geo: 'Ontario', virus: 'RSV' }];
+  assert.deepEqual(peaksFor(P, 'Alberta', 'SARS-CoV-2').map((p) => p.geo), ['Alberta']);
+  assert.deepEqual(peaksFor(P, 'Alberta', 'RSV').map((p) => p.geo), ['Prairies']);
+  assert.deepEqual(peaksFor(P, 'Ontario', 'Influenza A'), []);
+  assert.deepEqual(peaksFor(P, 'Quebec', 'RSV'), []); // no region outside the Prairies, Atlantic and Yukon
+});
+
+test('peaks: coverage needs a date in every week either side', () => {
+  const weekly = Array.from({ length: 20 }, (_, i) => 7 * i);
+  assert.equal(covers(weekly, 70), true);
+  assert.equal(covers(weekly.filter((d) => d !== 49), 70), false);
+  assert.equal(covers(weekly, 14), false); // not 6 weeks of data before
+});
+
+test('peaks: peakDay finds a clear peak and flags a curve with none in the window', () => {
+  const x = Array.from({ length: 60 }, (_, i) => 7 * i);
+  const y = x.map((d) => 100 * Math.exp(-(((d - 210) / 40) ** 2)));
+  const p = peakDay(x, y, 150, 270, { span: 0.2 });
+  assert.ok(Math.abs(p.day - 210) <= 3, `peak at ${p.day}`);
+  assert.equal(p.edge, false);
+  assert.equal(peakDay(x, y, 280, 350, { span: 0.2 }).edge, true);
+  assert.equal(peakDay(x, y, 500, 600, { span: 0.2 }), null); // window past the data
+});
+
+test('peaks: score gives median, absolute median, share near, spread and an interval', () => {
+  const s = score([-10, 0, 20], [[-10, 0], [20]], rng(1));
+  assert.equal(s.medianOffset, 0);
+  assert.equal(s.medianAbs, 10);
+  assert.equal(s.near, 2 / 3);
+  assert.equal(s.spread, 10);
+  assert.ok(s.medianAbsCi[0] <= s.medianAbs && s.medianAbs <= s.medianAbsCi[1]);
+  assert.equal(score([5], [[5]], rng(1)).medianAbsCi, undefined); // one series: no interval
+});
+
+test('clinical page helpers: rows, best window and sentence', () => {
+  const row = (type, value, medianAbs, medianOffset = 0) => ({ type, value, medianAbs, medianOffset, near: 0.5, edge: 0.25, pairs: 4, medianAbsCi: [1, 9] });
+  const r = { kind: 'site', virus: 'RSV', pairs: 4, series: 2, best: 0.1, bestGroup: [0.1], currentInBest: false,
+    rows: [row('span', 0.1, 5), row('span', 0.2, 20, 18), row('span', 0.6, 40), row('window', 28, 9), row('window', 56, 7)] };
+  const P = { results: [r, { ...r, virus: 'All' }] };
+  assert.deepEqual(clinicalRows(P, 'site', 0.5).map((x) => x.span), [0.1, 0.2]);
+  assert.equal(bestWindow(r).value, 56);
+  const s = clinicalSentence(r, 0.2, [0.1, 0.2, 0.6]);
+  assert.match(s, /18 days after/);
+  assert.match(s, /0\.2 is not among the closest \(span 0\.1\)/);
+  assert.match(s, /25%/);
+  assert.match(s, /56 days/);
+});
+
+test('clinical peaks: parsing, seasons, and a rebuild from the saved PHAC files matches clinical-peaks.json', () => {
+  assert.equal(seasonOf('2024-08-24'), '2023-24');
+  assert.equal(seasonOf('2024-08-31'), '2024-25');
+  const rows = parseRvd('region,province,week,weekorder,year,date,virus,tests,detections,percentpositive\nA,B,1,1,2024,2024-01-06,RSV,N/A,N/A,N/A\n');
+  assert.equal(rows[0].province, 'B');
+  assert.ok(Number.isNaN(rows[0].tests));
+  const dir = join(ROOT, 'analysis/loess-span/reference');
+  const ref = JSON.parse(readFileSync(join(dir, 'clinical-peaks.json'), 'utf8'));
+  const all = RVD_FILES.flatMap((f) => parseRvd(readFileSync(join(dir, f), 'utf8')));
+  assert.deepEqual(clinicalPeaks(all), ref.peaks);
+});
+
+test('clinical-peaks.json and peaks.json are well formed and consistent', () => {
+  const ref = JSON.parse(readFileSync(join(ROOT, 'analysis/loess-span/reference/clinical-peaks.json'), 'utf8'));
+  assert.ok(ref.peaks.every((p) => p.length === ref.fields.length));
+  const f = join(ROOT, 'public/analysis/loess-span/peaks.json');
+  if (!existsSync(f)) return;
+  const P = JSON.parse(readFileSync(f, 'utf8'));
+  for (const r of P.results) {
+    assert.ok(r.bestGroup.includes(r.best));
+    assert.equal(r.currentInBest, r.bestGroup.includes(P.current[r.kind]));
+  }
 });

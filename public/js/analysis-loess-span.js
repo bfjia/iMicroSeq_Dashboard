@@ -3,6 +3,7 @@
 // Browser globals are only touched inside functions, so the pure helpers import fine in Node.
 import { PALETTE, OTHER_COLOR, SOURCE_URL, SARS2 } from './config.js';
 import { embed, dataTable, getParam, setParams } from './charts.js';
+import { getJSON } from './viral.js';
 
 const DIR = 'analysis/loess-span/';
 const KINDS = { site: 'Single site', combined: 'Combined (city or province)' };
@@ -95,6 +96,34 @@ export function siteSentence(s, spans, current) {
   return parts.join(' ');
 }
 
+// ─── Checked against clinical peaks (peaks.json, written by analysis/loess-span/peaks.mjs) ──
+
+export const VIRUSES = ['Influenza A', 'Influenza B', 'RSV', 'SARS-CoV-2'];
+
+// One row per virus and span (up to maxSpan) for one kind of series.
+export function clinicalRows(P, kind, maxSpan = 1) {
+  return P.results.filter((r) => r.kind === kind && r.virus !== 'All').flatMap((r) => r.rows
+    .filter((x) => x.type === 'span' && x.value <= maxSpan)
+    .map((x) => ({ kind: KINDS[kind], virus: r.virus, span: x.value, medianAbs: x.medianAbs, lo: x.medianAbsCi?.[0] ?? null, hi: x.medianAbsCi?.[1] ?? null, medianOffset: x.medianOffset, near: x.near, edge: x.edge, pairs: x.pairs })));
+}
+
+// The fixed window in days with the smallest median absolute offset.
+export const bestWindow = (r) => r.rows.filter((x) => x.type === 'window').reduce((b, x) => (!b || x.medianAbs < b.medianAbs ? x : b), null);
+
+const when = (d) => (d < 0 ? `${-d} days before` : d > 0 ? `${d} days after` : 'in the same week as');
+
+// Plain sentence for one virus and kind at the current default.
+export function clinicalSentence(r, current, spans) {
+  const c = r.rows.find((x) => x.type === 'span' && x.value === current);
+  const group = spansText(zoneRanges(spans, spans.map((v) => (r.bestGroup.includes(v) ? 1 : 0))));
+  const w = bestWindow(r);
+  return `${r.virus} (${r.pairs} season peaks at ${r.series} series): at ${current} the wastewater peak comes a median ${when(c.medianOffset)} the clinical peak, ${pct(c.near, 0)} within 14 days. `
+    + (r.currentInBest
+      ? `${current} is among the closest (${group}).`
+      : `${current} is not among the closest (${group}): in ${pct(c.edge, 0)} of cases its curve has no peak near the clinical one, because it smooths whole waves away.`)
+    + (w ? ` Best fixed window: ${w.value} days (${w.medianAbs} days off).` : '');
+}
+
 // ─── Charts ──────────────────────────────────────────────────────────────────
 
 const base = (height) => ({ width: 'container', height, autosize: { type: 'fit', contains: 'padding' } });
@@ -166,6 +195,33 @@ function kindLines(rows, { field, title, format, current, height = 280 }) {
   };
 }
 
+// Peak offset by span, one line per virus (palette order), current default marked.
+function virusLines(rows, current, title) {
+  const x = { ...spanX, scale: { domain: [0, 0.5] }, axis: { values: [0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5], labelOverlap: true } };
+  const color = { field: 'virus', type: 'nominal', title: null, scale: { domain: VIRUSES, range: VIRUSES.map((_, i) => PALETTE[i]) }, legend: { orient: 'bottom', direction: 'horizontal' } };
+  const y = { field: 'medianAbs', type: 'quantitative', title: 'Peak off by (days, median)' };
+  return {
+    ...base(260),
+    description: title,
+    title: { text: title, fontSize: 12, fontWeight: 500, color: INK },
+    layer: [
+      { data: { values: [{ span: current }] }, mark: { type: 'rule', color: INK, strokeDash: [4, 4] }, encoding: { x: { field: 'span', type: 'quantitative' } } },
+      { data: { values: [{ span: current }] }, mark: { type: 'text', align: 'left', baseline: 'top', dx: 4, y: 2, color: INK, fontSize: 11 }, encoding: { x: { field: 'span', type: 'quantitative' }, text: { value: `default ${current}` } } },
+      { data: { values: rows }, mark: { type: 'line' }, encoding: { x, y, color } },
+      {
+        data: { values: rows },
+        mark: { type: 'point', filled: true },
+        encoding: {
+          x, y, color,
+          tooltip: [{ field: 'virus', title: 'Virus' }, { field: 'span', title: 'Span' }, { field: 'medianAbs', title: 'Peak off by (days)' },
+            { field: 'lo', title: '95% interval from' }, { field: 'hi', title: 'to' }, { field: 'medianOffset', title: 'Median offset (− = wastewater first)' },
+            { field: 'near', title: 'Within 14 days', format: '.0%' }, { field: 'edge', title: 'No peak near the clinical one', format: '.0%' }, { field: 'pairs', title: 'Season peaks' }],
+        },
+      },
+    ],
+  };
+}
+
 // Grouped bars by series-length bin, one bar per kind.
 function binBars(rows, field, title) {
   return {
@@ -196,7 +252,7 @@ function section(id, title, sub, body) {
 }
 
 // Open table; columns of words are left-aligned, numbers right-aligned.
-const TEXT_COLS = new Set(['kind', 'organism', 'label', 'setting', 'block', 'verdict']);
+const TEXT_COLS = new Set(['kind', 'organism', 'label', 'setting', 'block', 'verdict', 'virus', 'group', 'inBest', 'window']);
 function table(columns, rows) {
   const cls = (c) => (TEXT_COLS.has(c.key) ? '' : ' class="num"');
   return `<div class="analysis-table-wrap"><table class="analysis-table"><thead><tr>${columns.map((c) => `<th${cls(c)}>${esc(c.label)}</th>`).join('')}</tr></thead>
@@ -269,12 +325,62 @@ function markup(R, entry) {
     </div>
     <p class="analysis-text" id="ls-peaks-text"></p>
     <div id="ls-peaks-table"></div>`)}
+  ${section('ls-clinical', 'Checked against clinical peaks', 'When does the wastewater trend peak, compared with the week of highest test positivity in the same province (PHAC laboratory surveillance, 2023-24 to 2025-26)? Lower is closer. A steady lead or lag of a week or two is expected: wastewater often runs ahead of testing.', `
+    <div class="analysis-pair">
+      <div id="ls-clin-site" class="analysis-chart"></div>
+      <div id="ls-clin-combined" class="analysis-chart"></div>
+    </div>
+    <div class="analysis-text" id="ls-clin-text"></div>
+    <div id="ls-clin-table"></div>
+    <div id="ls-clin-pairs"></div>`)}
   ${section('ls-bench', 'Other smoothers', `Each at the one setting that works best across all series, against LOESS at its own best span. Bar for switching, set before the results: at least ${pct(S.switchGain, 0)} lower held-out error in more than ${pct(S.switchShare, 0)} of series, and no worse at peaks.`, `
     <h3 class="analysis-h3">${KINDS.site}</h3><div id="ls-bench-site"></div>
     <h3 class="analysis-h3">${KINDS.combined}</h3><div id="ls-bench-combined"></div>
     <p class="analysis-text" id="ls-bench-text"></p>`)}
   ${section('ls-how', 'How it was measured', '', `<div class="analysis-method" id="ls-method"></div>`)}
   <p class="analysis-foot">Analysis run ${new Date(entry.ranAt).toISOString().slice(0, 10)} from the snapshot ${esc(R.snapshot)}.</p>`;
+}
+
+// Section "Checked against clinical peaks": its own file, so the rest of the page shows if it is missing.
+async function clinical($, R, entry) {
+  let P;
+  try {
+    P = await getJSON(`${DIR}peaks.json?v=${encodeURIComponent(entry.ranAt)}`);
+  } catch {
+    $('ls-clinical').hidden = true;
+    return;
+  }
+  const spans = R.settings.spans;
+  const site = clinicalRows(P, 'site', 0.5), comb = clinicalRows(P, 'combined', 0.5);
+  const ps = [embed($('ls-clin-site'), virusLines(site, P.current.site, KINDS.site)), embed($('ls-clin-combined'), virusLines(comb, P.current.combined, KINDS.combined))];
+  const text = (kind) => P.results.filter((r) => r.kind === kind && r.virus !== 'All').map((r) => `<li>${esc(clinicalSentence(r, P.current[kind], spans))}</li>`).join('');
+  const all = (kind) => P.results.find((r) => r.kind === kind && r.virus === 'All');
+  const far = () => { const v = ['site', 'combined'].flatMap((k) => all(k).rows.filter((x) => x.type === 'span' && x.value > 0.5).map((x) => x.medianAbs)); return `${Math.min(...v)} to ${Math.max(...v)}`; };
+  $('ls-clin-text').innerHTML = `<p><strong>${KINDS.site}</strong></p><ul>${text('site')}</ul><p><strong>${KINDS.combined}</strong></p><ul>${text('combined')}</ul>
+    <p>All viruses together, the closest span is ${all('site').best} at single sites and ${all('combined').best} combined; spans above 0.5 put the peak ${far()} days off (median).
+    Clinical peaks are province-wide (Prairies and Atlantic as regions for influenza and RSV), while a sewershed is one city or part of one, so offsets of a few weeks are expected even for a perfect curve.
+    Rules were written before comparing: <a href="${SOURCE_URL}/blob/main/analysis/loess-span/PEAKS.md">PEAKS.md</a>.</p>`;
+  const cols = [{ key: 'kind', label: 'Series' }, { key: 'virus', label: 'Virus' }, { key: 'pairs', label: 'Season peaks' }, { key: 'series', label: 'Series' },
+    { key: 'best', label: 'Closest span' }, { key: 'group', label: 'As close (95% interval)' }, { key: 'inBest', label: 'Default among them' },
+    { key: 'offset', label: 'Offset at default (days)' }, { key: 'near', label: 'Within 14 days' }, { key: 'edge', label: 'No peak near' }, { key: 'window', label: 'Best window' }];
+  const rows = P.results.map((r) => {
+    const c = r.rows.find((x) => x.type === 'span' && x.value === P.current[r.kind]);
+    const w = bestWindow(r);
+    return {
+      kind: KINDS[r.kind], virus: r.virus, pairs: r.pairs, series: r.series, best: r.best,
+      group: rangeText(zoneRanges(spans, spans.map((v) => (r.bestGroup.includes(v) ? 1 : 0)))), inBest: r.currentInBest ? 'Yes' : 'No',
+      offset: c.medianOffset, near: pct(c.near, 0), edge: pct(c.edge, 0), window: w ? `${w.value} days (${w.medianAbs} off)` : '–',
+      cls: r.currentInBest ? '' : 'analysis-flag',
+    };
+  });
+  $('ls-clin-table').innerHTML = `${table(cols, rows)}<div id="ls-clin-csv"></div>`;
+  dataTable($('ls-clin-csv'), [...cols.slice(0, 2), { key: 'span', label: 'Span' }, { key: 'medianAbs', label: 'Peak off by (days, median)' }, { key: 'lo', label: '95% interval from' }, { key: 'hi', label: 'to' },
+    { key: 'medianOffset', label: 'Median offset (days)' }, { key: 'near', label: 'Within 14 days' }, { key: 'edge', label: 'No peak near' }, { key: 'pairs', label: 'Season peaks' }],
+  [...clinicalRows(P, 'site'), ...clinicalRows(P, 'combined')], { file: 'loess-span-clinical', title: 'Show every span as a data table' });
+  dataTable($('ls-clin-pairs'), [{ key: 'kind', label: 'Series' }, { key: 'label', label: 'Place' }, { key: 'virus', label: 'Virus' }, { key: 'gene', label: 'Gene' }, { key: 'unit', label: 'Unit' },
+    { key: 'geo', label: 'Clinical data from' }, { key: 'season', label: 'Season' }, { key: 'clinical', label: 'Clinical peak' }, { key: 'offset', label: 'Offset at default (days)' }],
+  P.pairsAtDefault.map((p) => ({ ...p, kind: KINDS[p.kind] })), { file: 'loess-span-clinical-pairs', title: 'Show every season peak at the default span' });
+  await Promise.all(ps);
 }
 
 export async function render(rootEl, R, entry) {
@@ -380,6 +486,9 @@ export async function render(rootEl, R, entry) {
   dataTable($('ls-peaks-table'), [{ key: 'span', label: 'Span' }, { key: 'peakDays', label: 'Peak date off by (days)' }, { key: 'peakHeight', label: 'Peak height off by (share)' },
     { key: 'rmse', label: 'Error vs true curve (÷ mean)' }, { key: 'revision', label: 'Latest trend moves (÷ mean)' }],
   peakRows.map((p) => ({ ...p, peakHeight: p.peakHeight == null ? null : Number(p.peakHeight.toFixed(3)), revision: at(revRows, p.span, 'revision') })), { file: 'loess-span-peaks' });
+
+  // (e2) Checked against clinical peaks.
+  draws.push(clinical($, R, entry));
 
   // (f) Benchmarks.
   const benchCols = (k) => [{ key: 'label', label: 'Smoother' }, { key: 'setting', label: 'Best setting' }, { key: 'ratio', label: 'Median error vs LOESS' },
