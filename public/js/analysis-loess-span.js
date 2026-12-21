@@ -11,6 +11,22 @@ const KIND_COLOR = { site: PALETTE[0], combined: PALETTE[1] };
 const INK = '#52514e';
 const ALL = 'All';
 
+// Cited in the Methods and in analysis/loess-span/PEAKS.md; plain text (no links: no domain names in code).
+export const REFERENCES = [
+  'Cleveland WS, Devlin SJ. Locally weighted regression: an approach to regression analysis by local fitting. J Am Stat Assoc. 1988;83(403):596–610.',
+  'Hastie T, Tibshirani R, Friedman J. The Elements of Statistical Learning. 2nd ed. Springer; 2009. Section 7.10 (one-standard-error rule).',
+  'Roberts DR, et al. Cross-validation strategies for data with temporal, spatial, hierarchical, or phylogenetic structure. Ecography. 2017;40(8):913–929.',
+  'Eilers PHC. A perfect smoother. Anal Chem. 2003;75(14):3631–3636.',
+  'Public Health Agency of Canada. Respiratory Virus Detection Surveillance System: weekly laboratory detections by province and region, 2023-24 to 2025-26 season archives. Accessed 2026-12-21.',
+  'Public Health Agency of Canada. National influenza annual report, Canada, 2022–2023. Can Commun Dis Rep. 2023;49(10).',
+  'Public Health Agency of Canada. National influenza annual report, Canada, 2023–2024. Can Commun Dis Rep. 2024;50(11).',
+  'Corchis-Scott R, et al. Emerg Infect Dis. 2024;30(8) (influenza A in wastewater, Windsor-Essex and Detroit).',
+  'de Melo T, et al. Front Public Health. 2023. doi:10.3389/fpubh.2023.1141136 (influenza A in wastewater, Ajax).',
+  'Front Public Health. 2023. doi:10.3389/fpubh.2023.1261165 (RSV in wastewater, Ottawa and Hamilton).',
+  'PMCID PMC10678917 (influenza A in wastewater, Calgary).',
+  'Research Square. Preprint rs-6997148 (national RSV peak weeks; not peer reviewed).',
+];
+
 // ─── Pure helpers (exported for tests) ───────────────────────────────────────
 
 export const median = (a) => {
@@ -37,7 +53,6 @@ export function zoneRanges(spans, mask) {
 export const rangeText = (r) => r.map(([a, b]) => (a === b ? `${a}` : `${a} to ${b}`)).join(' and ');
 // "span 0.05", "spans 0.1 to 0.25", "spans 0.05 and 0.3 to 0.4"
 export const spansText = (r) => `${r.length === 1 && r[0][0] === r[0][1] ? 'span' : 'spans'} ${rangeText(r)}`;
-const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
 // Length of a series in days, first to last date.
 export const seriesDays = (s) => Math.round((Date.parse(s.last) - Date.parse(s.first)) / 864e5);
@@ -76,23 +91,20 @@ export function seriesNames(series) {
   });
 }
 
-// The plain sentence under the "my site" chart.
+// Result statement under the single-series chart.
 export function siteSentence(s, spans, current) {
   const ranges = zoneRanges(spans, s.inZone);
   const cur = current[s.kind];
   const curIn = Boolean(s.inZone[spans.indexOf(cur)]);
+  const one = ranges.length === 1 && ranges[0][0] === ranges[0][1];
   const parts = [
-    `With ${s.dates} dates (${s.first} to ${s.last}), the span with the lowest held-out error here is ${s.best}.`,
-    ranges.length === 1 && ranges[0][0] === ranges[0][1]
-      ? 'No other span is within one standard error of it.'
-      : `${cap(spansText(ranges))} are within one standard error of it: as good as the best, as far as this data can tell.`,
-    curIn
-      ? `The default for ${s.kind === 'site' ? 'one site' : 'combined sites'} (${cur}) is among them, so there is no objective reason to change it here.`
-      : `The default for ${s.kind === 'site' ? 'one site' : 'combined sites'} (${cur}) is not: at this series, spans in the shaded range predict unseen data better.`,
+    `n = ${s.dates} sampling dates (${s.first} to ${s.last}). Cross-validated error was lowest at span ${s.best};`,
+    one ? 'no other span was within 1 SE of the minimum.' : `${spansText(ranges)} were within 1 SE of the minimum and were not distinguishable.`,
+    `The ${s.kind === 'site' ? 'single-site' : 'combined-series'} default (${cur}) lay ${curIn ? 'within' : 'outside'} this range.`,
   ];
   // Dashboard's curve is unstable when a local fit has 3 or 4 points (README).
   const small = spans.filter((v) => Math.round(v * s.dates) <= 4);
-  if (small.length) parts.push(`With this few dates, span ${small.join(', ')} fits each point from only ${Math.max(3, Math.round(small[0] * s.dates))} neighbours, where the dashboard's curve becomes unstable.`);
+  if (small.length) parts.push(`At span ${small.join(', ')}, each local fit used ${Math.max(3, Math.round(small[0] * s.dates))} neighbours, a regime in which the dashboard fit is numerically unstable.`);
   return parts.join(' ');
 }
 
@@ -115,27 +127,28 @@ export function clinicalRows(P, kind, maxSpan = 1) {
 // The fixed window in days with the steadiest lead or lag.
 export const bestWindow = (r) => r.rows.filter((x) => x.type === 'window' && x.consistency != null).reduce((b, x) => (!b || x.consistency < b.consistency ? x : b), null);
 
-const when = (d) => (d < 0 ? `${-d} days before` : d > 0 ? `${d} days after` : 'in the same week as');
+// Signed number of days, typographic minus.
+export const days = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 const groupText = (spans, group) => spansText(zoneRanges(spans, spans.map((v) => (group.includes(v) ? 1 : 0))));
+const ci = (c) => (c && c[0] != null && c[1] != null ? ` (95% CI ${c[0]}–${c[1]})` : '');
 
-// Plain sentence for one virus and kind at the current default; the steadiest lead or lag is the main score.
+// Result statement for one virus and kind at the current default; the primary outcome is the offset's consistency.
 export function clinicalSentence(r, current, spans) {
   const c = r.rows.find((x) => x.type === 'span' && x.value === current);
   const w = bestWindow(r);
-  const lead = c.medianOffset == null ? '' : ` The wastewater peak comes a median ${when(c.medianOffset)} the clinical peak.`;
-  return `${r.virus} (${r.pairs} season peaks at ${r.series} series):`
-    + (r.currentSteady
-      ? ` ${current} is among the steadiest (${groupText(spans, r.steadyGroup)}): its lead or lag varies by a median ${c.consistency} days.${lead}`
-      : ` ${current} is not among the steadiest (${groupText(spans, r.steadyGroup)}): in ${pct(c.edge, 0)} of cases its curve has no peak near the clinical one, because it smooths whole waves away.`)
-    + (w ? ` Steadiest fixed window: ${w.value} days (varies by ${w.consistency} days).` : '');
+  const head = `${r.virus} (n = ${r.pairs} season peaks, ${r.series} series). Most consistent: ${groupText(spans, r.steadyGroup)}; default ${current} ${r.currentSteady ? 'within' : 'outside'} this group.`;
+  const at = c.consistency == null
+    ? ` At ${current}, no local maximum lay within the matching window in ${pct(c.edge, 0)} of pairs.`
+    : ` At ${current}: MAD ${c.consistency} d${ci(c.consistencyCi)}, median offset ${days(c.medianOffset)} d${c.edge ? `, no local maximum in ${pct(c.edge, 0)} of pairs` : ''}.`;
+  return head + at + (w ? ` Most consistent fixed window: ${w.value} d (MAD ${w.consistency} d).` : '');
 }
 
-// Sensitivity: closest span once an expected lead of L days is allowed for.
-export function leadText(r, current) {
-  const parts = r.byLead.map((g) => `${g.lead ? `${-g.lead}-day lead` : 'no lead'}: ${g.best}`);
-  const ins = r.byLead.filter((g) => g.currentIn).map((g) => (g.lead ? `a ${-g.lead}-day lead` : 'no lead'));
-  const verdict = ins.length === r.byLead.length ? 'as close whatever the lead' : ins.length ? `as close only with ${ins.join(' or ')}` : 'not as close with any lead';
-  return `${parts.join(', ')}. ${current} is ${verdict}.`;
+// Sensitivity: whether the default stayed within the 95% interval of the closest span at each assumed lead.
+export function leadText(r) {
+  const ins = r.byLead.filter((g) => g.currentIn).map((g) => `${-g.lead}`);
+  if (ins.length === r.byLead.length) return 'Within interval at all assumed leads';
+  if (!ins.length) return 'Outside interval at all assumed leads';
+  return `Within interval at ${ins.join(', ')} d only`;
 }
 
 // ─── Charts ──────────────────────────────────────────────────────────────────
@@ -154,20 +167,20 @@ const kindColor = (rows) => {
 
 // One series: error relative to its best span, one-SE threshold, in-zone spans shaded, current default marked.
 function siteSpec(s, spans, current) {
-  const rows = spans.map((span, i) => ({ span, rel: s.rel[i], zone: s.inZone[i] ? 'As good as the best' : 'Worse than the best' }));
+  const rows = spans.map((span, i) => ({ span, rel: s.rel[i], zone: s.inZone[i] ? 'Within 1 SE of minimum' : 'Outside 1 SE' }));
   const threshold = 1 + s.se;
   const top = Math.max(...s.rel, threshold);
   const log = top > 4;
-  const y = { field: 'rel', type: 'quantitative', title: `Held-out error ÷ this series' best${log ? ' (log scale)' : ''}`, scale: log ? { type: 'log' } : { zero: false, nice: true } };
+  const y = { field: 'rel', type: 'quantitative', title: `CV error / series minimum${log ? ' (log scale)' : ''}`, scale: log ? { type: 'log' } : { zero: false, nice: true } };
   const zones = zoneRanges(spans, s.inZone).map(([a, b]) => ({ a: a - 0.02, b: b + 0.02 }));
   const cur = current[s.kind];
   return {
     ...base(320),
-    description: 'Held-out error of each LOESS span at the chosen series',
+    description: 'Cross-validated error by LOESS span for the selected series',
     layer: [
       { data: { values: zones }, mark: { type: 'rect', color: PALETTE[0], opacity: 0.1, clip: true }, encoding: { x: { field: 'a', type: 'quantitative', scale: spanX.scale }, x2: { field: 'b' } } },
       { data: { values: [{ t: threshold }] }, mark: { type: 'rule', color: INK, strokeDash: [4, 4] }, encoding: { y: { field: 't', type: 'quantitative' } } },
-      { data: { values: [{ t: threshold, span: 1 }] }, mark: { type: 'text', align: 'right', baseline: 'bottom', dy: -3, color: INK, fontSize: 11 }, encoding: { x: { field: 'span', type: 'quantitative' }, y: { field: 't', type: 'quantitative' }, text: { value: 'one standard error above the best' } } },
+      { data: { values: [{ t: threshold, span: 1 }] }, mark: { type: 'text', align: 'right', baseline: 'bottom', dy: -3, color: INK, fontSize: 11 }, encoding: { x: { field: 'span', type: 'quantitative' }, y: { field: 't', type: 'quantitative' }, text: { value: 'minimum + 1 SE' } } },
       { data: { values: [{ span: cur }] }, mark: { type: 'rule', color: INK }, encoding: { x: { field: 'span', type: 'quantitative' } } },
       { data: { values: [{ span: cur }] }, mark: { type: 'text', align: 'left', baseline: 'top', dx: 4, y: 2, color: INK, fontSize: 11 }, encoding: { x: { field: 'span', type: 'quantitative' }, text: { value: `default ${cur}` } } },
       { data: { values: rows }, mark: { type: 'line', color: PALETTE[0] }, encoding: { x: spanX, y } },
@@ -176,8 +189,8 @@ function siteSpec(s, spans, current) {
         mark: { type: 'point', filled: true, size: 70 },
         encoding: {
           x: spanX, y,
-          color: { field: 'zone', type: 'nominal', title: null, scale: { domain: ['As good as the best', 'Worse than the best'], range: [PALETTE[0], OTHER_COLOR] }, legend: { orient: 'bottom', direction: 'horizontal' } },
-          tooltip: [{ field: 'span', title: 'Span' }, { field: 'rel', title: 'Error ÷ best', format: '.3f' }, { field: 'zone', title: 'Verdict' }],
+          color: { field: 'zone', type: 'nominal', title: null, scale: { domain: ['Within 1 SE of minimum', 'Outside 1 SE'], range: [PALETTE[0], OTHER_COLOR] }, legend: { orient: 'bottom', direction: 'horizontal' } },
+          tooltip: [{ field: 'span', title: 'Span' }, { field: 'rel', title: 'CV error / minimum', format: '.3f' }, { field: 'zone', title: '1-SE rule' }],
         },
       },
     ],
@@ -214,8 +227,8 @@ function virusLines(rows, current, title, field) {
   const x = { ...spanX, scale: { domain: [0, 0.5] }, axis: { values: [0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5], labelOverlap: true } };
   const color = { field: 'virus', type: 'nominal', title: null, scale: { domain: VIRUSES, range: VIRUSES.map((_, i) => PALETTE[i]) }, legend: { orient: 'bottom', direction: 'horizontal' } };
   const y = field === 'consistency'
-    ? { field, type: 'quantitative', title: 'Lead or lag varies by (days)' }
-    : { field, type: 'quantitative', title: 'Median offset (days)' };
+    ? { field, type: 'quantitative', title: 'MAD of offset (d)' }
+    : { field, type: 'quantitative', title: 'Median offset (d)' };
   return {
     ...base(260),
     description: title,
@@ -229,9 +242,9 @@ function virusLines(rows, current, title, field) {
         mark: { type: 'point', filled: true },
         encoding: {
           x, y, color,
-          tooltip: [{ field: 'virus', title: 'Virus' }, { field: 'span', title: 'Span' }, { field: 'consistency', title: 'Lead or lag varies by (days)' },
-            { field: 'cLo', title: '95% interval from' }, { field: 'cHi', title: 'to' }, { field: 'medianOffset', title: 'Median offset (− = wastewater first)' },
-            { field: 'medianAbs', title: 'Peak off by (days, no lead allowed)' }, { field: 'edge', title: 'No peak near the clinical one', format: '.0%' }, { field: 'pairs', title: 'Season peaks' }],
+          tooltip: [{ field: 'virus', title: 'Virus' }, { field: 'span', title: 'Span' }, { field: 'consistency', title: 'MAD of offset (d)' },
+            { field: 'cLo', title: '95% CI, lower' }, { field: 'cHi', title: '95% CI, upper' }, { field: 'medianOffset', title: 'Median offset (d; negative, wastewater first)' },
+            { field: 'medianAbs', title: 'Median absolute offset (d)' }, { field: 'edge', title: 'No local maximum in window', format: '.0%' }, { field: 'pairs', title: 'Season peaks (n)' }],
         },
       },
     ],
@@ -250,7 +263,7 @@ function binBars(rows, field, title) {
       xOffset: { field: 'kind', type: 'nominal', sort: Object.values(KINDS) },
       y: { field, type: 'quantitative', title },
       color: kindColor(rows),
-      tooltip: [{ field: 'kind', title: 'Series' }, { field: 'bin', title: 'Length' }, { field: 'series', title: 'Series in bin' }, { field, title }],
+      tooltip: [{ field: 'kind', title: 'Series' }, { field: 'bin', title: 'Length' }, { field: 'series', title: 'Series (n)' }, { field, title }],
     },
   };
 }
@@ -283,34 +296,40 @@ function tiles(R) {
   const tile = (label, value, sub) => `<article class="hero-card"><div class="hero-label">${label}</div><div class="hero-value">${value}</div><div class="analysis-tile-sub">${sub}</div></article>`;
   const close = (sp) => spansText(zoneRanges(R.settings.spans, sp.curve.map((p) => p.inZone >= sp.recommendedInZone - 0.02)));
   const kindSub = (k, sp) => (sp.recommended === R.current[k]
-    ? `Keep the current default: as good as the best span in ${pct(sp.currentInZone)} of ${R.counts[k]} series. ${cap(close(sp))} are within 2 points of it.`
-    : `${sp.recommended} is as good as the best in ${pct(sp.recommendedInZone)} of ${R.counts[k]} series, the current ${R.current[k]} in ${pct(sp.currentInZone)}. `
-      + `Difference ${pts(sp.diff)} points (95% interval ${pts(sp.diffCi[0])} to ${pts(sp.diffCi[1])})${sp.tied ? ': a tie, so keep ' + R.current[k] : ''}.`);
+    ? `Default retained. Within 1 SE of the series minimum in ${pct(sp.currentInZone)} of ${R.counts[k]} series, the highest of any span; ${close(sp)} within 2 percentage points.`
+    : `Span ${sp.recommended} within 1 SE in ${pct(sp.recommendedInZone)} of ${R.counts[k]} series vs ${pct(sp.currentInZone)} for ${R.current[k]}; `
+      + `difference ${pts(sp.diff)} points (95% CI ${pts(sp.diffCi[0])} to ${pts(sp.diffCi[1])})${sp.tied ? `. Not significant; default ${R.current[k]} retained` : ''}.`);
   return `<div class="hero-cards analysis-tiles">
-    ${tile('One site', pick('site', site), kindSub('site', site))}
-    ${tile('Combined sites', pick('combined', comb), kindSub('combined', comb))}
-    ${tile('Smoother', passed.length ? `Consider ${esc(passed[0].label)}` : 'LOESS stays',
-      passed.length ? `${esc(passed[0].label)} passes the bar set in advance.`
-        : `No alternative passes the bar set in advance. Closest: ${esc(alt.label.toLowerCase())}, ${pct(1 - alt.medianRatio)} lower median error, at least 10% better in ${pct(alt.shareBetter10, 0)} of series.`)}
-    ${tile('Equally good spans', site.zoneWidthMedian,
-      `Median width of the range of spans that are as good as the best at one site. At most sites, "span X or Y?" has no objective answer.`)}
+    ${tile('Single-site span', pick('site', site), kindSub('site', site))}
+    ${tile('Combined-series span', pick('combined', comb), kindSub('combined', comb))}
+    ${tile('Smoother', passed.length ? `${esc(passed[0].label)} met criterion` : 'LOESS retained',
+      passed.length ? `${esc(passed[0].label)} met the pre-specified replacement criterion.`
+        : `No alternative met the pre-specified criterion. Closest: ${esc(alt.label.toLowerCase())}, median error ${signed(alt.medianRatio - 1)} vs LOESS; ≥10% lower error in ${pct(alt.shareBetter10, 0)} of series.`)}
+    ${tile('Width of 1-SE span interval', site.zoneWidthMedian,
+      `Median width of the interval of spans within 1 SE of the minimum (single sites, n = ${R.counts.site}). Neighbouring spans were generally not distinguishable.`)}
   </div>`;
 }
 
 function markup(R, entry) {
   const S = R.settings;
+  const date = new Date(R.dataAsOf).toISOString().slice(0, 10);
   return `
   <header class="explore-header">
     <div class="explore-kicker">
       <span class="explore-badge">Analysis</span>
       <h2 class="explore-kicker-text">${esc(R.title)}</h2>
     </div>
-    <p class="explore-subtitle">Data as of ${new Date(R.dataAsOf).toISOString().slice(0, 10)}: ${R.counts.series} viral load series (${R.counts.site} single sites, ${R.counts.combined} cities or provinces combined), each with at least ${S.minDates} dates.
-      Each span is scored on how well the curve predicts ${S.block}-day blocks of data it was not shown.</p>
+    <p class="explore-subtitle">Snapshot ${date}; n = ${R.counts.series} viral load series (${R.counts.site} single sites, ${R.counts.combined} city or province aggregates), each with ≥${S.minDates} sampling dates.</p>
     <p class="explore-subtitle">Proof of concept demonstration purposes only. Not for scientific interpretation.</p>
   </header>
-  ${tiles(R)}
-  ${section('ls-site', 'Span X or Y at my site?', 'Pick a series to see how well each span predicts data it has not seen there. Spans in the shaded range cannot be told apart.', `
+  ${section('ls-summary', 'Summary', '', `
+    <div class="analysis-text">
+      <p><strong>Objective.</strong> To select the LOESS span of the viral load trend lines by out-of-sample prediction error rather than visual judgement, and to test whether an alternative smoother performed better.</p>
+      <p><strong>Methods.</strong> Each series was fitted at ${S.spans.length} spans (${S.spans[0]} to ${S.spans.at(-1)}) and ${S.windows.length} fixed windows (${S.windows[0]} to ${S.windows.at(-1)} d). Prediction error was estimated by blocked cross-validation (${S.block}-day blocks, ${S.folds} folds); spans within 1 SE of a series' minimum were considered equivalent. Peak timing was assessed in ${R.sim.series} simulated series with known curves and against provincial laboratory test-positivity peaks (PHAC, 2023-24 to 2025-26).</p>
+    </div>
+    ${tiles(R)}`)}
+  ${section('ls-how', 'Methods', '', '<div class="analysis-method" id="ls-method"></div>')}
+  ${section('ls-site', 'Cross-validated error by span: individual series', 'Error relative to the series minimum. Shaded spans lie within 1 SE of the minimum.', `
     <div class="axis-selects analysis-controls">
       <label class="field-select"><span class="label">Organism</span><select id="ls-organism"></select></label>
       <label class="field-select analysis-series-select"><span class="label">Series</span><select id="ls-series"></select></label>
@@ -318,14 +337,14 @@ function markup(R, entry) {
     <div id="ls-site-chart" class="analysis-chart"></div>
     <p class="analysis-text" id="ls-site-text" role="status"></p>
     <div id="ls-site-table"></div>`)}
-  ${section('ls-all', 'Across all series', 'Left: share of series where each span is as good as that series\' best span (higher is better). Right: median held-out error ÷ the lowest any smoother reached on each series (lower is better).', `
+  ${section('ls-all', 'Cross-validated error by span: all series', 'Left: proportion of series in which each span lay within 1 SE of the series minimum. Right: median error relative to the lowest error attained by any smoother on the same series.', `
     <div class="analysis-pair">
       <div id="ls-share-chart" class="analysis-chart"></div>
       <div id="ls-median-chart" class="analysis-chart"></div>
     </div>
     <p class="analysis-text" id="ls-all-text"></p>
     <div id="ls-all-table"></div>`)}
-  ${section('ls-window', 'A span is a share of the points, not a length of time', 'A span of 0.2 means each point is fitted from the nearest 20% of that series\' dates: a few weeks at a new site, many months at one that has reported for years.', `
+  ${section('ls-window', 'Span as a fraction of observations versus a fixed window in days', 'A span of 0.2 fits each point from the nearest 20% of a series\' dates: a few weeks in a short series, several months in a long one.', `
     <div class="analysis-pair">
       <div id="ls-bin-span" class="analysis-chart"></div>
       <div id="ls-bin-window" class="analysis-chart"></div>
@@ -334,35 +353,36 @@ function markup(R, entry) {
     <div id="ls-bin-table"></div>
     <h3 class="analysis-h3">By organism</h3>
     <div id="ls-org-table"></div>`)}
-  ${section('ls-peaks', 'Peaks and the latest weeks', 'Left: simulated series with a known true curve. Right: how much the trend at a date moves once more data arrive.', `
+  ${section('ls-peaks', 'Peak timing in simulated series and end-point revision', 'Left: error in peak date, simulated series with known curves. Right: change in the fitted value at the last date after 4 further weeks of data.', `
     <div class="analysis-pair">
       <div id="ls-peak-chart" class="analysis-chart"></div>
       <div id="ls-rev-chart" class="analysis-chart"></div>
     </div>
     <p class="analysis-text" id="ls-peaks-text"></p>
     <div id="ls-peaks-table"></div>`)}
-  ${section('ls-clinical', 'Checked against clinical peaks', 'When does the wastewater trend peak, compared with the week of highest test positivity in the same province (PHAC laboratory surveillance, 2023-24 to 2025-26)? Wastewater is known to peak before clinical data, so a good span is one whose lead or lag is steady, not one that lands on the clinical week. Lower is steadier; a gap in a line means the curve has no peak near the clinical one in half the seasons or more.', `
+  ${section('ls-clinical', 'Agreement with clinical laboratory peaks', 'Primary outcome: consistency of the wastewater–clinical peak offset (median absolute deviation, MAD, d), which does not penalise a constant lead. Gaps indicate no local maximum within the matching window in ≥50% of pairs.', `
     <div class="analysis-pair">
       <div id="ls-clin-site" class="analysis-chart"></div>
       <div id="ls-clin-combined" class="analysis-chart"></div>
     </div>
     <div class="analysis-text" id="ls-clin-text"></div>
     <div id="ls-clin-table"></div>
-    <h3 class="analysis-h3">Does a bigger span move the peak later?</h3>
+    <h3 class="analysis-h3">Median offset by span</h3>
     <div class="analysis-pair">
       <div id="ls-clin-off-site" class="analysis-chart"></div>
       <div id="ls-clin-off-combined" class="analysis-chart"></div>
     </div>
     <div class="analysis-text" id="ls-clin-off-text"></div>
-    <h3 class="analysis-h3">Allowing for an expected lead</h3>
+    <h3 class="analysis-h3">Sensitivity to an assumed wastewater lead</h3>
     <div class="analysis-text" id="ls-clin-lead-text"></div>
     <div id="ls-clin-lead-table"></div>
     <div id="ls-clin-pairs"></div>`)}
-  ${section('ls-bench', 'Other smoothers', `Each at the one setting that works best across all series, against LOESS at its own best span. Bar for switching, set before the results: at least ${pct(S.switchGain, 0)} lower held-out error in more than ${pct(S.switchShare, 0)} of series, and no worse at peaks.`, `
+  ${section('ls-bench', 'Alternative smoothers', `Each smoother at its best global setting, compared with LOESS (degree 2) at its best span. Pre-specified replacement criterion: ≥${pct(S.switchGain, 0)} lower cross-validated error in >${pct(S.switchShare, 0)} of series, without loss of peak accuracy.`, `
     <h3 class="analysis-h3">${KINDS.site}</h3><div id="ls-bench-site"></div>
     <h3 class="analysis-h3">${KINDS.combined}</h3><div id="ls-bench-combined"></div>
     <p class="analysis-text" id="ls-bench-text"></p>`)}
-  ${section('ls-how', 'How it was measured', '', `<div class="analysis-method" id="ls-method"></div>`)}
+  ${section('ls-limits', 'Limitations', '', '<div class="analysis-text" id="ls-limits-text"></div>')}
+  ${section('ls-refs', 'References', '', `<ol class="analysis-text analysis-refs">${REFERENCES.map((r) => `<li>${esc(r)}</li>`).join('')}</ol>`)}
   <p class="analysis-foot">Analysis run ${new Date(entry.ranAt).toISOString().slice(0, 10)} from the snapshot ${esc(R.snapshot)}.</p>`;
 }
 
@@ -384,46 +404,47 @@ async function clinical($, R, entry) {
   const viruses = (kind) => P.results.filter((r) => r.kind === kind && r.virus !== 'All');
   const text = (kind) => viruses(kind).map((r) => `<li>${esc(clinicalSentence(r, P.current[kind], spans))}</li>`).join('');
   $('ls-clin-text').innerHTML = `<p><strong>${KINDS.site}</strong></p><ul>${text('site')}</ul><p><strong>${KINDS.combined}</strong></p><ul>${text('combined')}</ul>
-    <p>Clinical peaks are province-wide (Prairies and Atlantic as regions for influenza and RSV), while a sewershed is one city or part of one, so some variation is expected even for a perfect curve.
-    Rules: <a href="${SOURCE_URL}/blob/main/analysis/loess-span/PEAKS.md">PEAKS.md</a>.</p>`;
+    <p>MAD: median absolute deviation of the offset (wastewater minus clinical peak date); negative offsets indicate that wastewater peaked first. Matching rules: <a href="${SOURCE_URL}/blob/main/analysis/loess-span/PEAKS.md">PEAKS.md</a>.</p>`;
   const cols = [{ key: 'kind', label: 'Series' }, { key: 'virus', label: 'Virus' }, { key: 'pairs', label: 'Season peaks' }, { key: 'series', label: 'Series' },
-    { key: 'best', label: 'Steadiest span' }, { key: 'group', label: 'As steady (95% interval)' }, { key: 'inBest', label: 'Default among them' },
-    { key: 'spread', label: 'Varies by at default (days)' }, { key: 'offset', label: 'Median offset at default (days)' }, { key: 'edge', label: 'No peak near' }, { key: 'window', label: 'Steadiest window' }];
+    { key: 'best', label: 'Most consistent span' }, { key: 'group', label: 'Equivalent spans (95% CI)' }, { key: 'inBest', label: 'Default equivalent' },
+    { key: 'spread', label: 'MAD at default (d)' }, { key: 'offset', label: 'Median offset at default (d)' }, { key: 'edge', label: 'No local maximum' }, { key: 'window', label: 'Most consistent window (MAD, d)' }];
   const rows = P.results.map((r) => {
     const c = r.rows.find((x) => x.type === 'span' && x.value === P.current[r.kind]);
     const w = bestWindow(r);
     return {
       kind: KINDS[r.kind], virus: r.virus, pairs: r.pairs, series: r.series, best: r.steadiest ?? '–',
       group: rangeText(zoneRanges(spans, spans.map((v) => (r.steadyGroup.includes(v) ? 1 : 0)))), inBest: r.currentSteady ? 'Yes' : 'No',
-      spread: c.consistency ?? 'no peak', offset: c.medianOffset, edge: pct(c.edge, 0), window: w ? `${w.value} days (${w.consistency})` : '–',
+      spread: c.consistency ?? 'n/a', offset: c.medianOffset, edge: pct(c.edge, 0), window: w ? `${w.value} d (${w.consistency})` : '–',
       cls: r.currentSteady ? '' : 'analysis-flag',
     };
   });
   $('ls-clin-table').innerHTML = `${table(cols, rows)}<div id="ls-clin-csv"></div>`;
-  dataTable($('ls-clin-csv'), [...cols.slice(0, 2), { key: 'span', label: 'Span' }, { key: 'consistency', label: 'Varies by (days)' }, { key: 'cLo', label: '95% interval from' }, { key: 'cHi', label: 'to' },
-    { key: 'medianOffset', label: 'Median offset (days)' }, { key: 'medianAbs', label: 'Off by, no lead (days)' }, { key: 'lead7', label: 'Off by, 7-day lead' }, { key: 'lead14', label: 'Off by, 14-day lead' },
-    { key: 'lead21', label: 'Off by, 21-day lead' }, { key: 'near', label: 'Within 14 days' }, { key: 'edge', label: 'No peak near' }, { key: 'pairs', label: 'Season peaks' }],
-  [...clinicalRows(P, 'site'), ...clinicalRows(P, 'combined')], { file: 'loess-span-clinical', title: 'Show every span as a data table' });
+  dataTable($('ls-clin-csv'), [...cols.slice(0, 2), { key: 'span', label: 'Span' }, { key: 'consistency', label: 'MAD (d)' }, { key: 'cLo', label: '95% CI, lower' }, { key: 'cHi', label: '95% CI, upper' },
+    { key: 'medianOffset', label: 'Median offset (d)' }, { key: 'medianAbs', label: 'Median |offset| (d)' }, { key: 'lead7', label: 'Median |offset + 7| (d)' }, { key: 'lead14', label: 'Median |offset + 14| (d)' },
+    { key: 'lead21', label: 'Median |offset + 21| (d)' }, { key: 'near', label: 'Within 14 d' }, { key: 'edge', label: 'No local maximum' }, { key: 'pairs', label: 'Season peaks (n)' }],
+  [...clinicalRows(P, 'site'), ...clinicalRows(P, 'combined')], { file: 'loess-span-clinical', title: 'All spans (data table)' });
   // (c) How the median offset moves with the span, among the spans most series could use (0.05 to 0.3).
+  const offsets = (r) => r.rows.filter((x) => x.type === 'span' && x.value <= 0.3).map((x) => x.medianOffset);
+  const spread = () => Math.max(...P.results.filter((r) => r.virus !== 'All' && r.virus !== 'SARS-CoV-2').map((r) => Math.max(...offsets(r)) - Math.min(...offsets(r))));
   const move = (r) => {
     const v = r.rows.filter((x) => x.type === 'span' && x.value <= 0.3).map((x) => x.medianOffset);
     const d = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
     return `${d(Math.min(...v))} to ${d(Math.max(...v))}`;
   };
-  $('ls-clin-off-text').innerHTML = `<p>Median offset across spans 0.05 to 0.3 (single site; combined):</p><ul>${viruses('site').map((r) => {
+  $('ls-clin-off-text').innerHTML = `<p>Range of the median offset over spans 0.05–0.3 (single site; combined):</p><ul>${viruses('site').map((r) => {
     const k = viruses('combined').find((x) => x.virus === r.virus);
-    return `<li>${esc(r.virus)}: ${move(r)} days; ${k ? move(k) : '–'} days.</li>`;
-  }).join('')}</ul><p>Negative means wastewater first. For influenza and RSV the offset moves by about a week at most across these spans, and not always in the same direction, so the lead or lag comes from the data, not from the smoothing. For SARS-CoV-2, larger spans push the offset later because they lose the wave peak.</p>`;
+    return `<li>${esc(r.virus)}: ${move(r)} d; ${k ? move(k) : '–'} d.</li>`;
+  }).join('')}</ul><p>For influenza and RSV, the median offset varied by ≤${spread()} d over this range and not monotonically, indicating that the offset was not an artefact of smoothing. For SARS-CoV-2, the offset increased with span as the curve ceased to resolve individual waves.</p>`;
   // (b) Sensitivity to an expected lead.
-  $('ls-clin-lead-text').innerHTML = '<p>Scored as days off after subtracting an expected wastewater lead of 0, 7, 14 or 21 days. The closest span for each lead:</p>';
-  const leadCols = [{ key: 'kind', label: 'Series' }, { key: 'virus', label: 'Virus' }, ...[0, 1, 2, 3].map((k) => ({ key: `l${k}`, label: ['No lead', '7-day lead', '14-day lead', '21-day lead'][k] })), { key: 'note', label: 'Default' }];
+  $('ls-clin-lead-text').innerHTML = '<p>Span minimising the median |offset − <em>L</em>| for an assumed wastewater lead <em>L</em> of 0, 7, 14 or 21 d.</p>';
+  const leadCols = [{ key: 'kind', label: 'Series' }, { key: 'virus', label: 'Virus' }, ...[0, 1, 2, 3].map((k) => ({ key: `l${k}`, label: ['L = 0 d', 'L = 7 d', 'L = 14 d', 'L = 21 d'][k] })), { key: 'note', label: 'Default' }];
   $('ls-clin-lead-table').innerHTML = table(leadCols, P.results.filter((r) => r.virus !== 'All').map((r) => ({
     kind: KINDS[r.kind], virus: r.virus, ...Object.fromEntries(r.byLead.map((g, k) => [`l${k}`, `${g.best}${g.currentIn ? '' : ' *'}`])),
-    note: leadText(r, P.current[r.kind]).split('. ').at(-1), cls: r.byLead.every((g) => g.currentIn) ? '' : 'analysis-flag',
-  }))) + '<p class="analysis-text">* the default is not as close as this span (outside its 95% interval).</p>';
+    note: leadText(r), cls: r.byLead.every((g) => g.currentIn) ? '' : 'analysis-flag',
+  }))) + '<p class="analysis-text">* Default outside the 95% CI of the minimising span.</p>';
   dataTable($('ls-clin-pairs'), [{ key: 'kind', label: 'Series' }, { key: 'label', label: 'Place' }, { key: 'virus', label: 'Virus' }, { key: 'gene', label: 'Gene' }, { key: 'unit', label: 'Unit' },
-    { key: 'geo', label: 'Clinical data from' }, { key: 'season', label: 'Season' }, { key: 'clinical', label: 'Clinical peak' }, { key: 'offset', label: 'Offset at default (days)' }],
-  P.pairsAtDefault.map((p) => ({ ...p, kind: KINDS[p.kind] })), { file: 'loess-span-clinical-pairs', title: 'Show every season peak at the default span' });
+    { key: 'geo', label: 'Clinical geography' }, { key: 'season', label: 'Season' }, { key: 'clinical', label: 'Clinical peak' }, { key: 'offset', label: 'Offset at default (d)' }],
+  P.pairsAtDefault.map((p) => ({ ...p, kind: KINDS[p.kind] })), { file: 'loess-span-clinical-pairs', title: 'All season peaks at the default span (data table)' });
   await Promise.all(ps);
 }
 
@@ -466,8 +487,8 @@ export async function render(rootEl, R, entry) {
     setParams({ organism: orgEl.value === ALL ? null : orgEl.value, series: s ? s.key : null });
     if (!s) return;
     $('ls-site-text').textContent = siteSentence(s, spans, R.current)
-      + ` Best fixed window for this series: ${s.bestWindow} days.`;
-    dataTable($('ls-site-table'), [{ key: 'span', label: 'Span' }, { key: 'rel', label: 'Held-out error ÷ best' }, { key: 'zone', label: 'As good as the best' }],
+      + ` Optimal fixed window: ${s.bestWindow} d.`;
+    dataTable($('ls-site-table'), [{ key: 'span', label: 'Span' }, { key: 'rel', label: 'CV error / series minimum' }, { key: 'zone', label: 'Within 1 SE of minimum' }],
       spans.map((span, i) => ({ span, rel: s.rel[i], zone: s.inZone[i] ? 'yes' : 'no' })), { file: 'loess-span-series' });
     await embed($('ls-site-chart'), siteSpec(s, spans, R.current));
   };
@@ -479,69 +500,70 @@ export async function render(rootEl, R, entry) {
   // (c) Across all series.
   const kinds = Object.keys(R.span);
   const curveRows = kinds.flatMap((k) => R.span[k].curve.map((p) => ({ kind: KINDS[k], span: p.value, inZone: p.inZone, median: p.median, p25: p.p25, p75: p.p75, p90: p.p90 })));
-  draws.push(embed($('ls-share-chart'), kindLines(curveRows, { field: 'inZone', title: 'Share as good as the best', format: '.0%', current: R.current })));
-  draws.push(embed($('ls-median-chart'), kindLines(curveRows, { field: 'median', title: 'Median error ÷ lowest reached', format: '.2f', current: R.current })));
+  draws.push(embed($('ls-share-chart'), kindLines(curveRows, { field: 'inZone', title: 'Proportion within 1 SE of minimum', format: '.0%', current: R.current })));
+  draws.push(embed($('ls-median-chart'), kindLines(curveRows, { field: 'median', title: 'Median relative CV error', format: '.2f', current: R.current })));
   $('ls-all-text').textContent = kinds.map((k) => {
     const sp = R.span[k];
     const near = zoneRanges(spans, sp.curve.map((p) => p.inZone >= sp.recommendedInZone - 0.02));
-    return `${KINDS[k]}: ${spansText(near)} ${near.length === 1 && near[0][0] === near[0][1] ? 'has' : 'are within 2 points of'} the top share; `
-      + `the lowest median error is at ${sp.lowestMedian}.`;
-  }).join(' ') + ' Small differences between neighbouring spans are within the noise.';
-  dataTable($('ls-all-table'), [{ key: 'kind', label: 'Series' }, { key: 'span', label: 'Span' }, { key: 'inZone', label: 'Share as good as the best' },
+    const one = near.length === 1 && near[0][0] === near[0][1];
+    return `${KINDS[k]} (n = ${R.counts[k]}): the proportion within 1 SE was highest at ${sp.recommended} (${pct(sp.recommendedInZone)})`
+      + `${one ? '' : `; ${spansText(near)} lay within 2 percentage points`}; median relative error was lowest at ${sp.lowestMedian}.`;
+  }).join(' ');
+  dataTable($('ls-all-table'), [{ key: 'kind', label: 'Series' }, { key: 'span', label: 'Span' }, { key: 'inZone', label: 'Proportion within 1 SE' },
     { key: 'median', label: 'Median relative error' }, { key: 'p25', label: '25th percentile' }, { key: 'p75', label: '75th percentile' }, { key: 'p90', label: '90th percentile' }],
   curveRows, { file: 'loess-span-all-series' });
 
   // (d) Share of points versus length of time.
   const bins = lengthBins(R.series);
-  draws.push(embed($('ls-bin-span'), binBars(bins, 'span', 'Median best span')));
-  draws.push(embed($('ls-bin-window'), binBars(bins, 'window', 'Median best window (days)')));
+  draws.push(embed($('ls-bin-span'), binBars(bins, 'span', 'Median optimal span')));
+  draws.push(embed($('ls-bin-window'), binBars(bins, 'window', 'Median optimal window (d)')));
   const W = R.window.site, WC = R.window.combined;
-  $('ls-window-text').textContent = `As series get longer, their best span shrinks (rank correlation with length ${W.spanVsLength} at single sites, ${WC.spanVsLength} combined), `
-    + `while their best window in days barely changes (${W.windowVsLength} and ${WC.windowVsLength}). `
-    + `If every single-site series used one span (best: ${W.bestSpan}), the median error would be ${times(W.spanRel.median)} each series' lowest, and ${times(W.spanRel.p90)} at the worst 10% of series. `
-    + `One fixed window of ${W.bestWindow} days instead: ${times(W.windowRel.median)} and ${times(W.windowRel.p90)}, better than the fixed span in ${pct(W.windowBetterShare, 0)} of series. `
-    + `So the amount of smoothing that works is really a length of time, about ${W.bestWindow} days. Switching the dashboard to a window in days would be a separate decision; the dashboard is unchanged.`;
-  dataTable($('ls-bin-table'), [{ key: 'kind', label: 'Series' }, { key: 'bin', label: 'Length' }, { key: 'series', label: 'Series' }, { key: 'span', label: 'Median best span' }, { key: 'window', label: 'Median best window (days)' }],
+  $('ls-window-text').textContent = `The optimal span decreased with series length (Spearman ρ = ${W.spanVsLength} single site, ${WC.spanVsLength} combined), `
+    + `whereas the optimal window in days changed little (ρ = ${W.windowVsLength} and ${WC.windowVsLength}). `
+    + `A single span for all single-site series (best: ${W.bestSpan}) gave a median relative error of ${times(W.spanRel.median)} (90th percentile ${times(W.spanRel.p90)}); `
+    + `a single ${W.bestWindow}-day window gave ${times(W.windowRel.median)} (${times(W.windowRel.p90)}) and was lower than the fixed span in ${pct(W.windowBetterShare, 0)} of series. `
+    + 'The appropriate degree of smoothing therefore corresponded to a duration rather than a fraction of observations. The dashboard was not changed.';
+  dataTable($('ls-bin-table'), [{ key: 'kind', label: 'Series' }, { key: 'bin', label: 'Length' }, { key: 'series', label: 'Series (n)' }, { key: 'span', label: 'Median optimal span' }, { key: 'window', label: 'Median optimal window (d)' }],
     bins, { file: 'loess-span-by-length' });
   const orgRows = kinds.flatMap((k) => R.span[k].byOrganism.map((o) => ({
     kind: KINDS[k], organism: o.organism, series: o.series, days: Math.round(o.days), recommended: o.recommended,
     share: pct(o.inZone[spans.indexOf(o.recommended)], 0), lowest: o.lowestMedian, window: o.bestWindow, cls: o.series < 10 ? 'analysis-few' : '',
   })));
-  const orgCols = [{ key: 'kind', label: 'Series' }, { key: 'organism', label: 'Organism' }, { key: 'series', label: 'Series' }, { key: 'days', label: 'Median length (days)' },
-    { key: 'recommended', label: 'Span as good as the best most often' }, { key: 'share', label: 'In what share' }, { key: 'lowest', label: 'Span with lowest median error' }, { key: 'window', label: 'Best window (days)' }];
-  $('ls-org-table').innerHTML = `${table(orgCols, orgRows)}<p class="analysis-note">Grey rows: fewer than 10 series, too few to go by.</p><div id="ls-org-csv"></div>`;
+  const orgCols = [{ key: 'kind', label: 'Series' }, { key: 'organism', label: 'Organism' }, { key: 'series', label: 'Series (n)' }, { key: 'days', label: 'Median length (d)' },
+    { key: 'recommended', label: 'Span most often within 1 SE' }, { key: 'share', label: 'Proportion' }, { key: 'lowest', label: 'Span with lowest median error' }, { key: 'window', label: 'Optimal window (d)' }];
+  $('ls-org-table').innerHTML = `${table(orgCols, orgRows)}<p class="analysis-note">Grey rows: n &lt; 10 series; estimates unreliable.</p><div id="ls-org-csv"></div>`;
   dataTable($('ls-org-csv'), orgCols, orgRows, { file: 'loess-span-by-organism', title: 'Show as data table' });
 
   // (e) Peaks (simulation) and the latest weeks (revision).
   const sim = R.sim;
   const peakRows = sim.curve.map((p) => ({ kind: KINDS.site, span: p.span, peakDays: p.peakDays, peakHeight: p.peakHeight == null ? null : Math.exp(p.peakHeight) - 1, rmse: p.rmse }));
   const revRows = R.revision.map((p) => ({ kind: KINDS.site, span: p.span, revision: p.median }));
-  draws.push(embed($('ls-peak-chart'), kindLines(peakRows, { field: 'peakDays', title: 'Peak date off (days)', format: '.0f', current: { site: R.current.site } })));
-  draws.push(embed($('ls-rev-chart'), kindLines(revRows, { field: 'revision', title: 'Latest trend moves (÷ mean)', format: '.0%', current: { site: R.current.site } })));
+  draws.push(embed($('ls-peak-chart'), kindLines(peakRows, { field: 'peakDays', title: 'Median peak-date error (d)', format: '.0f', current: { site: R.current.site } })));
+  draws.push(embed($('ls-rev-chart'), kindLines(revRows, { field: 'revision', title: 'End-point revision (/ series mean)', format: '.0%', current: { site: R.current.site } })));
   const at = (rows, span, f) => rows.find((p) => p.span === span)?.[f];
   const bestPeak = sim.curve.reduce((b, p) => (p.peakDays < b.peakDays ? p : b));
   const wide = sim.curve.filter((p) => p.span >= 0.5).map((p) => p.peakDays);
   const revs = R.revision.map((p) => p.median);
-  $('ls-peaks-text').textContent = `In ${sim.series} simulated series (${sim.peaks} peaks) with the dates and noise of real SARS-CoV-2, influenza and RSV sites, `
-    + `the peak date was off by a median ${bestPeak.peakDays} days at span ${bestPeak.span}, the closest of any span; ${at(peakRows, 0.05, 'peakDays')} days at 0.05, and ${Math.min(...wide)} to ${Math.max(...wide)} days at 0.5 and above. `
-    + `Picking each series' span by held-out error came within ${pct(sim.cvRegretMedian - 1, 0)} of the truly best span's error at the median series (${pct(sim.cvRegretP90 - 1, 0)} at the 90th percentile). `
-    + `The latest weeks are uncertain at every span: once ${R.settings.revisionDays / 7} more weeks of data arrive, the trend at the last date moves by a median ${pct(at(revRows, R.current.site, 'revision'), 0)} of the series mean at ${R.current.site} `
-    + `(${pct(Math.min(...revs), 0)} to ${pct(Math.max(...revs), 0)} across spans).`;
-  dataTable($('ls-peaks-table'), [{ key: 'span', label: 'Span' }, { key: 'peakDays', label: 'Peak date off by (days)' }, { key: 'peakHeight', label: 'Peak height off by (share)' },
-    { key: 'rmse', label: 'Error vs true curve (÷ mean)' }, { key: 'revision', label: 'Latest trend moves (÷ mean)' }],
+  $('ls-peaks-text').textContent = `In ${sim.series} simulated series (${sim.peaks} peaks) reproducing the sampling dates and noise of SARS-CoV-2, influenza and RSV sites, `
+    + `the median peak-date error was smallest at span ${bestPeak.span} (${bestPeak.peakDays} d); it was ${at(peakRows, 0.05, 'peakDays')} d at 0.05 and ${Math.min(...wide)}–${Math.max(...wide)} d at spans ≥0.5. `
+    + `Span selection by cross-validation incurred a median excess error of ${pct(sim.cvRegretMedian - 1, 0)} relative to the true optimum (90th percentile ${pct(sim.cvRegretP90 - 1, 0)}). `
+    + `After ${R.settings.revisionDays / 7} further weeks of data, the fitted value at the last date changed by a median ${pct(at(revRows, R.current.site, 'revision'), 0)} of the series mean at span ${R.current.site} `
+    + `(${pct(Math.min(...revs), 0)}–${pct(Math.max(...revs), 0)} across spans).`;
+  dataTable($('ls-peaks-table'), [{ key: 'span', label: 'Span' }, { key: 'peakDays', label: 'Peak-date error (d)' }, { key: 'peakHeight', label: 'Peak-height error (proportion)' },
+    { key: 'rmse', label: 'RMSE vs true curve (/ mean)' }, { key: 'revision', label: 'End-point revision (/ mean)' }],
   peakRows.map((p) => ({ ...p, peakHeight: p.peakHeight == null ? null : Number(p.peakHeight.toFixed(3)), revision: at(revRows, p.span, 'revision') })), { file: 'loess-span-peaks' });
 
   // (e2) Checked against clinical peaks.
   draws.push(clinical($, R, entry));
 
   // (f) Benchmarks.
-  const benchCols = (k) => [{ key: 'label', label: 'Smoother' }, { key: 'setting', label: 'Best setting' }, { key: 'ratio', label: 'Median error vs LOESS' },
-    { key: 'share', label: 'Series ≥10% better' }, { key: 'log', label: 'Log-scale error vs LOESS' }, { key: 'rev', label: 'Latest trend moves' },
-    ...(k === 'site' ? [{ key: 'peakDays', label: 'Peak date off (days, sim.)' }, { key: 'peakHeight', label: 'Peak height off (sim.)' }] : []), { key: 'verdict', label: 'Passes the bar' }];
+  const benchCols = (k) => [{ key: 'label', label: 'Smoother' }, { key: 'setting', label: 'Optimal setting' }, { key: 'ratio', label: 'Median error vs LOESS' },
+    { key: 'share', label: 'Series with ≥10% lower error' }, { key: 'log', label: 'Log-scale error vs LOESS' }, { key: 'rev', label: 'End-point revision' },
+    ...(k === 'site' ? [{ key: 'peakDays', label: 'Peak-date error (d, sim.)' }, { key: 'peakHeight', label: 'Peak-height error (sim.)' }] : []), { key: 'verdict', label: 'Met criterion' }];
   const setting = (b) => (b.param === 'span' ? `span ${b.setting}` : b.param.includes('days') ? `${b.setting} days` : `${b.param} ${b.setting}`);
   const benchRows = (k) => R.benchmarks[k].map((b) => ({
-    label: b.label, setting: setting(b), ratio: b.method === 'loess2' ? 'baseline' : signed(b.medianRatio - 1), share: b.method === 'loess2' ? '–' : pct(b.shareBetter10, 0),
-    log: b.method === 'loess2' ? 'baseline' : signed(b.medianRatioLog - 1), rev: pct(b.revision, 0),
+    label: b.label, setting: setting(b), ratio: b.method === 'loess2' ? 'reference' : signed(b.medianRatio - 1), share: b.method === 'loess2' ? '–' : pct(b.shareBetter10, 0),
+    log: b.method === 'loess2' ? 'reference' : signed(b.medianRatioLog - 1), rev: pct(b.revision, 0),
     peakDays: b.sim?.peakDays, peakHeight: b.sim ? pct(Math.exp(b.sim.peakHeight) - 1, 0) : null,
     verdict: b.method === 'loess2' ? '–' : b.passes ? 'Yes' : 'No', cls: b.passes ? 'analysis-pass' : b.method === 'loess2' ? 'analysis-base' : '',
   }));
@@ -551,30 +573,35 @@ export async function render(rootEl, R, entry) {
     dataTable($(`ls-bench-${k}-csv`), benchCols(k), benchRows(k), { file: `loess-span-benchmarks-${k}`, title: 'Show as data table' });
   }
   const logB = R.benchmarks.site.find((b) => b.method === 'log');
-  $('ls-bench-text').textContent = `Negative is better than LOESS. `
-    + (logB ? `LOESS on the log scale has much lower error measured on the log scale (${signed(logB.medianRatioLog - 1, 0)}), which suits fold changes, but gets peak heights further off (${pct(Math.exp(logB.sim.peakHeight) - 1, 0)} vs ${pct(Math.exp(R.benchmarks.site[0].sim.peakHeight) - 1, 0)}). ` : '')
-    + 'Peak columns come from the simulation, single sites only.';
+  $('ls-bench-text').textContent = 'Negative values indicate lower error than LOESS. '
+    + (logB ? `LOESS on the log scale reduced log-scale error (${signed(logB.medianRatioLog - 1, 0)}) but increased peak-height error (${pct(Math.exp(logB.sim.peakHeight) - 1, 0)} vs ${pct(Math.exp(R.benchmarks.site[0].sim.peakHeight) - 1, 0)}). ` : '')
+    + 'Peak columns: simulation, single sites only.';
 
-  // (g) Method.
-  const blockRows = R.blocks.site.map((b, i) => ({ block: b.block === 1 ? '1 day (ordinary)' : `${b.block} days`, site: b.recommended, combined: R.blocks.combined?.[i]?.recommended, regret: pct(sim.blocks[i].regretMedian - 1, 0) }));
+  // (g) Methods and limitations.
+  const blockRows = R.blocks.site.map((b, i) => ({ block: b.block === 1 ? '1 d (leave-one-date-out)' : `${b.block} d`, site: b.recommended, combined: R.blocks.combined?.[i]?.recommended, regret: pct(sim.blocks[i].regretMedian - 1, 0) }));
   const mode = (counts) => spans[counts.indexOf(Math.max(...counts))];
   const rep = R.replicate;
+  const date = new Date(R.dataAsOf).toISOString().slice(0, 10);
   $('ls-method').innerHTML = `
-    <p><strong>Held-out error.</strong> For each series, the dates are cut into ${R.settings.block}-day blocks dealt into ${R.settings.folds} folds. Each fold in turn is hidden, the curve is fitted on the rest with the dashboard's own LOESS (degree 2), and the squared error on the hidden dates is added up.
-      Blocks rather than single dates, because neighbouring samples are alike and hiding one date at a time rewards curves that chase noise.
-      A span is "as good as the best" when its error is within one standard error (across folds) of the lowest.
-      The recommended default is the span that is as good as the best in the most series; a paired bootstrap over series says whether it beats the current default or ties with it.</p>
-    <p><strong>Block size.</strong> The recommended span with other block sizes, and how close each block size's choice came to the truly best span in the simulation (median extra error):</p>
-    ${table([{ key: 'block', label: 'Block' }, { key: 'site', label: KINDS.site }, { key: 'combined', label: KINDS.combined }, { key: 'regret', label: 'Extra error (sim.)' }], blockRows)}
-    <p><strong>Simulation.</strong> ${sim.series} single-site series of SARS-CoV-2, influenza A and B and RSV with at least 100 dates were re-created with a known true curve (waves yearly for flu and RSV, every 3 to 7 months for SARS-CoV-2) at the same dates,
-      with noise as large as each series' own (median log spread ${sim.sigmaMedian}), correlated from one sample to the next as in the real data (median ${sim.rhoMedian}), and occasional spikes.</p>
-    <p><strong>Textbook selectors.</strong> GCV and AICc, which assume independent noise, most often pick ${mode(R.span.site.gcvCounts)} and ${mode(R.span.site.aiccCounts)} at single sites: smaller than held-out blocks pick. Shown in the series CSV for reference, not used.</p>
-    <p><strong>Replicates.</strong> ${rep.series} single-site series have two or more values on at least 30 dates. Fitting on one value per date and scoring on another picks 0.05 in ${pct(rep.bestCounts[0] / rep.series, 0)} of them:
-      replicates share their sample's noise, so they measure lab precision, not the trend. Not used for the recommendation.</p>
-    <p><strong>Caveats.</strong> Errors are on the data's own scale, so peaks weigh most. Series with fewer than ${R.settings.minDates} dates or ${R.settings.minNonzero} values above 0 are left out.
-      Combined series are the city and province means the dashboard draws. With few dates, the smallest spans fit each point from 3 or 4 neighbours, where the dashboard's curve becomes unstable.
-      The data is frozen at ${new Date(R.dataAsOf).toISOString().slice(0, 10)} and the analysis is not rerun with the dashboard.</p>
-    <p><a href="${DIR}series.csv" download>Every series' results (CSV)</a> · <a href="${SOURCE_URL}/blob/main/analysis/loess-span/README.md">Method and how to rerun (README)</a></p>`;
-
+    <p><strong>Data.</strong> All viral load series drawn by the dashboard were frozen on ${date}: each site × organism × gene × unit, and the city (≥2 sites) and province aggregates, as the per-date means plotted on the charts. Series with &lt;${R.settings.minDates} sampling dates or &lt;${R.settings.minNonzero} non-zero values were excluded (n = ${R.counts.series} retained).</p>
+    <p><strong>Smoother.</strong> LOESS, degree 2, tricube weights [1], as implemented on the dashboard; the span is the fraction of a series' dates used in each local fit. Fixed windows of ${R.settings.windows[0]}–${R.settings.windows.at(-1)} d were fitted with the same estimator, widened where too few points fell inside.</p>
+    <p><strong>Cross-validation.</strong> Dates were grouped into ${R.settings.block}-day blocks, and block <em>b</em> was assigned to fold <em>b</em> mod ${R.settings.folds} [3]. Each fold was withheld in turn and the squared error on withheld dates was summed. Blocks were used because adjacent samples are autocorrelated; leave-one-date-out validation favours undersmoothing.
+      Spans with error within 1 SE (across folds) of the series minimum were considered equivalent (one-standard-error rule [2]). The recommended default was the span equivalent to the minimum in the largest proportion of series; its difference from the current default was tested by paired bootstrap over series (2,000 resamples).</p>
+    <p><strong>Block-size sensitivity (post hoc).</strong> Recommended span under alternative block sizes, and median excess error of the resulting selection in the simulation:</p>
+    ${table([{ key: 'block', label: 'Block' }, { key: 'site', label: KINDS.site }, { key: 'combined', label: KINDS.combined }, { key: 'regret', label: 'Excess error (sim.)' }], blockRows)}
+    <p><strong>Alternative smoothers.</strong> LOESS degree 1; robust LOESS (bisquare weights, 3 iterations); LOESS on log(<em>y</em> + <em>c</em>); a penalized (Whittaker) smoother with second differences and λ on a logarithmic grid [4]; and a centred rolling mean. Each was scored on the same folds at its best global setting.</p>
+    <p><strong>Simulation.</strong> ${sim.series} single-site series of SARS-CoV-2, influenza A and B and RSV with ≥100 dates were regenerated at their observed dates with known curves (annual waves for influenza and RSV; waves every 3–7 months for SARS-CoV-2), multiplicative noise matching each series (median log SD ${sim.sigmaMedian}; median lag-1 autocorrelation ${sim.rhoMedian}) and occasional spikes. Outcomes were peak-date and peak-height error and the excess error of cross-validated span selection.</p>
+    <p><strong>End-point revision.</strong> Every 4 weeks during each series' final year, the fitted value at a date was computed with data to that date and again with ${R.settings.revisionDays} further days; the mean absolute change was expressed as a proportion of the series mean.</p>
+    <p><strong>Clinical comparison.</strong> Wastewater peaks were compared with provincial or regional peaks in weekly laboratory test positivity (PHAC Respiratory Virus Detection Surveillance System [5]; 2023-24 to 2025-26). The offset was the wastewater peak date minus the clinical peak date. The primary outcome was the median absolute deviation (MAD) of offsets, with a missing local maximum counted as an unbounded deviation; 95% intervals were obtained by bootstrap over series. Matching rules were specified before comparison (PEAKS.md).</p>
+    <p><strong>Secondary selectors (not used).</strong> GCV and AICc, which assume independent errors, most often selected ${mode(R.span.site.gcvCounts)} and ${mode(R.span.site.aiccCounts)} at single sites. In ${rep.series} single-site series with replicate measurements on ≥30 dates, fitting on one replicate and scoring on another selected 0.05 in ${pct(rep.bestCounts[0] / rep.series, 0)}; replicates share sample-level noise and therefore measure analytical precision rather than trend.</p>
+    <p><a href="${DIR}series.csv" download>Per-series results (CSV)</a> · <a href="${SOURCE_URL}/blob/main/analysis/loess-span/README.md">Methods and reproduction (README)</a></p>`;
+  $('ls-limits-text').innerHTML = `<ul>
+    <li>Errors were computed on the original scale, so periods of high concentration carried most weight.</li>
+    <li>In short series, the smallest spans fitted each point from 3–4 neighbours, a regime in which the dashboard fit is numerically unstable.</li>
+    <li>Analyses used whole series. Since 2026-12-21 the viral load chart fits only the visible date range by default (Full-series LOESS off), so a given span corresponds to a shorter duration there than in this analysis; Compare sites fits whole series.</li>
+    <li>Clinical peaks were province- or region-wide, whereas a sewershed covers one city or part of one; test positivity depends on testing practice, which changed for SARS-CoV-2 after 2022; laboratory methods differed by province.</li>
+    <li>Influenza and RSV in the Prairies and Atlantic provinces were compared with regional peaks, as PHAC does not report them by province; the 2022-23 season was not available.</li>
+    <li>Data were frozen on ${date}; the analysis is not rerun with the dashboard.</li>
+  </ul>`;
   await Promise.all(draws);
 }

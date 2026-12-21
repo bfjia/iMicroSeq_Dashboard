@@ -28,7 +28,7 @@ function cards(navEl, list, chosen) {
     summary.textContent = a.summary;
     const when = document.createElement('span');
     when.className = 'analysis-card-date';
-    when.textContent = `Data as of ${dateText(a.dataAsOf)} · run ${dateText(a.ranAt)}`;
+    when.textContent = `Snapshot ${dateText(a.dataAsOf)} · analysed ${dateText(a.ranAt)}`;
     link.append(title, summary, when);
     return link;
   }));
@@ -40,7 +40,7 @@ function analyses(navEl, rootEl) {
     const list = await getJSON(INDEX, { cache: 'no-cache' });
     const entry = pick(list, getParam('a'));
     if (!entry) {
-      rootEl.textContent = 'No analyses yet.';
+      rootEl.textContent = 'No analyses available.';
       return;
     }
     cards(navEl, list, entry);

@@ -1,8 +1,8 @@
 [
   {
     "id": "loess-span",
-    "title": "Which LOESS span should the viral load charts use?",
-    "summary": "Each span is scored on how well it predicts viral load data the curve has not seen, at every site, with peaks, the latest weeks and other smoothers checked.",
+    "title": "Selection of the LOESS span for wastewater viral load trend lines",
+    "summary": "Blocked cross-validation of LOESS spans and fixed windows across all viral load series, with simulated peak timing, end-point revision, alternative smoothers and comparison with clinical laboratory peaks.",
     "dataAsOf": "2026-11-15T17:03:43.439Z",
     "ranAt": "2026-12-21T12:52:35.608Z"
   }

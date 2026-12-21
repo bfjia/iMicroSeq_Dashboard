@@ -1817,6 +1817,12 @@ a {
   padding-left: 1.25rem;
 }
 
+/* Reference list on analysis pages */
+.analysis-refs {
+  font-size: 0.85rem;
+  padding-left: 1.5rem;
+}
+
 .analysis-text li {
   margin: 0.25rem 0;
 }

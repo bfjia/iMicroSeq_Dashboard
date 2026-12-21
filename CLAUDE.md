@@ -10,6 +10,8 @@ Proof-of-concept dashboard for the [Canadian iMicroSeq Data Portal](https://imic
 - No domain names in code: all paths are relative. Domains live only in `wrangler.toml`.
 - Keep every existing disclaimer text on the pages word-for-word.
 - Code style: plain, minimal ("caveman") vanilla JS ES modules. No framework, no bundler, no new runtime dependencies.
+- Other public text (every page except where stated otherwise, such as `/analysis`) is concise and written for a general audience with limited scientific knowledge.
+- Analyses (`/analysis` page text, `public/analysis/index.json` entries, and the README, PLAN, PEAKS and any later write-up under analysis/) are written in concise scientific style, as in a journal article: Summary, Methods, Results, Limitations, References; past tense for methods and results; exact quantities with units, n and 95% intervals where available; descriptive headings; no conversational phrasing, second person or rhetorical questions.
 
 ## Layout
 

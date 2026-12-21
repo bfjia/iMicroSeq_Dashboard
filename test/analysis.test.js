@@ -7,7 +7,7 @@ import { loess } from '../public/js/viral.js';
 import { pick } from '../public/js/analysis.js';
 import {
   zoneRanges, rangeText, spansText, lengthBins, seriesDays, seriesNames, seriesKey, siteSentence, median, pct, signed,
-  clinicalRows, bestWindow, clinicalSentence, leadText,
+  clinicalRows, bestWindow, clinicalSentence, leadText, days, REFERENCES,
 } from '../public/js/analysis-loess-span.js';
 import { covers, peaksFor, seasonDays, peakDay, score, day, iso, parseRvd, seasonOf, clinicalPeaks, RVD_FILES, steadiness, closeGroup, NO_PEAK } from '../analysis/loess-span/peaks.mjs';
 
@@ -104,13 +104,14 @@ test('seriesNames: gene and unit only when needed to tell series apart; keys are
 test('siteSentence: says whether the default is in the zone, and warns when the smallest spans use too few points', () => {
   const spans = [0.05, 0.1, 0.2, 0.3];
   const inZ = siteSentence(S({ best: 0.1, inZone: [0, 1, 1, 0] }), spans, { site: 0.2, combined: 0.1 });
-  assert.match(inZ, /Spans 0.1 to 0.2 are within one standard error/);
-  assert.match(inZ, /\(0.2\) is among them/);
+  assert.match(inZ, /^n = 100 sampling dates/);
+  assert.match(inZ, /spans 0.1 to 0.2 were within 1 SE of the minimum/);
+  assert.match(inZ, /single-site default \(0.2\) lay within this range/);
   assert.doesNotMatch(inZ, /unstable/); // 100 dates: 0.05 -> 5 points
   const out = siteSentence(S({ kind: 'combined', best: 0.3, inZone: [0, 0, 0, 1], dates: 60 }), spans, { site: 0.2, combined: 0.1 });
-  assert.match(out, /No other span is within one standard error/);
-  assert.match(out, /combined sites \(0.1\) is not/);
-  assert.match(out, /span 0.05 fits each point from only 3 neighbours/);
+  assert.match(out, /no other span was within 1 SE of the minimum/);
+  assert.match(out, /combined-series default \(0.1\) lay outside/);
+  assert.match(out, /At span 0.05, each local fit used 3 neighbours/);
 });
 
 test('median, pct, signed', () => {
@@ -199,13 +200,16 @@ test('clinical page helpers: rows, steadiest window, sentence and lead text', ()
   assert.equal(rows[1].lead14, 5);
   assert.equal(bestWindow(r).value, 56); // a window with no peak (null) never wins
   const s = clinicalSentence(r, 0.2, [0.1, 0.2, 0.6]);
-  assert.match(s, /0\.2 is among the steadiest \(spans 0\.1 to 0\.2\): its lead or lag varies by a median 8 days/);
-  assert.match(s, /12 days before/);
-  assert.match(s, /window: 56 days/);
-  const out = clinicalSentence({ ...r, currentSteady: false, steadyGroup: [0.1] }, 0.2, [0.1, 0.2, 0.6]);
-  assert.match(out, /not among the steadiest \(span 0\.1\): in 25% of cases/);
-  assert.match(leadText(r, 0.2), /as close only with no lead or a 7-day lead\.$/);
-  assert.match(leadText({ ...r, byLead: byLead.map((g) => ({ ...g, currentIn: true })) }, 0.2), /as close whatever the lead/);
+  assert.match(s, /^RSV \(n = 4 season peaks, 2 series\)\. Most consistent: spans 0\.1 to 0\.2; default 0\.2 within this group\./);
+  assert.match(s, /MAD 8 d \(95% CI 1–9\), median offset −12 d, no local maximum in 25% of pairs/);
+  assert.match(s, /fixed window: 56 d \(MAD 7 d\)/);
+  const out = clinicalSentence({ ...r, currentSteady: false, steadyGroup: [0.1] }, 0.6, [0.1, 0.2, 0.6]);
+  assert.match(out, /span 0\.1; default 0\.6 outside this group\. At 0\.6, no local maximum lay within the matching window in 25% of pairs/);
+  assert.equal(leadText(r), 'Within interval at 0, 7 d only');
+  assert.equal(leadText({ ...r, byLead: byLead.map((g) => ({ ...g, currentIn: true })) }), 'Within interval at all assumed leads');
+  assert.equal(leadText({ ...r, byLead: byLead.map((g) => ({ ...g, currentIn: false })) }), 'Outside interval at all assumed leads');
+  assert.equal(days(-3), '−3');
+  assert.equal(REFERENCES.length > 0 && REFERENCES.every((x) => !/https?:/.test(x)), true); // no links: no domain names in code
 });
 
 test('peaks: steadiness ignores a constant lead, and a missing peak counts against it', () => {

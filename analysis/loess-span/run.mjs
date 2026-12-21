@@ -36,8 +36,8 @@ const SEED = 20261221;
 // This analysis' entry in public/analysis/index.json (the list on /analysis), added or updated by write().
 const ENTRY = {
   id: 'loess-span',
-  title: 'Which LOESS span should the viral load charts use?',
-  summary: 'Each span is scored on how well it predicts viral load data the curve has not seen, at every site, with peaks, the latest weeks and other smoothers checked.',
+  title: 'Selection of the LOESS span for wastewater viral load trend lines',
+  summary: 'Blocked cross-validation of LOESS spans and fixed windows across all viral load series, with simulated peak timing, end-point revision, alternative smoothers and comparison with clinical laboratory peaks.',
 };
 
 export const METHODS = {
