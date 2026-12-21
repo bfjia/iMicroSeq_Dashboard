@@ -288,7 +288,7 @@ function table(columns, rows) {
     <tbody>${rows.map((r) => `<tr${r.cls ? ` class="${r.cls}"` : ''}>${columns.map((c) => `<td${cls(c)}>${esc(r[c.key] ?? '–')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
-function tiles(R) {
+function tiles(R, V) {
   const site = R.span.site, comb = R.span.combined;
   const alt = R.benchmarks.site.filter((b) => b.method !== 'loess2').sort((a, b) => a.medianRatio - b.medianRatio)[0];
   const passed = Object.values(R.benchmarks).flat().filter((b) => b.passes);
@@ -307,10 +307,11 @@ function tiles(R) {
         : `No alternative met the pre-specified criterion. Closest: ${esc(alt.label.toLowerCase())}, median error ${signed(alt.medianRatio - 1)} vs LOESS; ≥10% lower error in ${pct(alt.shareBetter10, 0)} of series.`)}
     ${tile('Width of 1-SE span interval', site.zoneWidthMedian,
       `Median width of the interval of spans within 1 SE of the minimum (single sites, n = ${R.counts.site}). Neighbouring spans were generally not distinguishable.`)}
+    ${V ? tile('12-month display window', viewPick(V), viewTile(V)) : ''}
   </div>`;
 }
 
-function markup(R, entry) {
+function markup(R, entry, V) {
   const S = R.settings;
   const date = new Date(R.dataAsOf).toISOString().slice(0, 10);
   return `
@@ -325,9 +326,9 @@ function markup(R, entry) {
   ${section('ls-summary', 'Summary', '', `
     <div class="analysis-text">
       <p><strong>Objective.</strong> To select the LOESS span of the viral load trend lines by out-of-sample prediction error rather than visual judgement, and to test whether an alternative smoother performed better.</p>
-      <p><strong>Methods.</strong> Each series was fitted at ${S.spans.length} spans (${S.spans[0]} to ${S.spans.at(-1)}) and ${S.windows.length} fixed windows (${S.windows[0]} to ${S.windows.at(-1)} d). Prediction error was estimated by blocked cross-validation (${S.block}-day blocks, ${S.folds} folds); spans within 1 SE of a series' minimum were considered equivalent. Peak timing was assessed in ${R.sim.series} simulated series with known curves and against provincial laboratory test-positivity peaks (PHAC, 2023-24 to 2025-26).</p>
+      <p><strong>Methods.</strong> Each series was fitted at ${S.spans.length} spans (${S.spans[0]} to ${S.spans.at(-1)}) and ${S.windows.length} fixed windows (${S.windows[0]} to ${S.windows.at(-1)} d). Prediction error was estimated by blocked cross-validation (${S.block}-day blocks, ${S.folds} folds); spans within 1 SE of a series' minimum were considered equivalent. Peak timing was assessed in ${R.sim.series} simulated series with known curves and against provincial laboratory test-positivity peaks (PHAC, 2023-24 to 2025-26).${V ? ` Post hoc, the analysis was repeated on fits restricted to ${V.settings.viewDays}-day windows, as the viral load chart draws by default.` : ''}</p>
     </div>
-    ${tiles(R)}`)}
+    ${tiles(R, V)}`)}
   ${section('ls-how', 'Methods', '', '<div class="analysis-method" id="ls-method"></div>')}
   ${section('ls-site', 'Cross-validated error by span: individual series', 'Error relative to the series minimum. Shaded spans lie within 1 SE of the minimum.', `
     <div class="axis-selects analysis-controls">
@@ -377,6 +378,16 @@ function markup(R, entry) {
     <div class="analysis-text" id="ls-clin-lead-text"></div>
     <div id="ls-clin-lead-table"></div>
     <div id="ls-clin-pairs"></div>`)}
+  ${V ? section('ls-view', `Fits restricted to a ${V.settings.viewDays / 365 === 1 ? '12-month' : `${V.settings.viewDays}-day`} display window`, `Post hoc. Each series was cut into non-overlapping ${V.settings.viewDays}-day windows ending at its last date; LOESS was fitted to the data within each window only, as on the viral load chart with Full-series LOESS off. Cross-validation and the one-SE rule as above.`, `
+    <div class="analysis-pair">
+      <div id="ls-view-share" class="analysis-chart"></div>
+      <div id="ls-view-median" class="analysis-chart"></div>
+    </div>
+    <div class="analysis-text" id="ls-view-text"></div>
+    <div id="ls-view-table"></div>
+    <h3 class="analysis-h3">Agreement with clinical laboratory peaks, 12-month fits</h3>
+    <div class="analysis-text" id="ls-view-clin-text"></div>
+    <div id="ls-view-clin-table"></div>`) : ''}
   ${section('ls-bench', 'Alternative smoothers', `Each smoother at its best global setting, compared with LOESS (degree 2) at its best span. Pre-specified replacement criterion: ≥${pct(S.switchGain, 0)} lower cross-validated error in >${pct(S.switchShare, 0)} of series, without loss of peak accuracy.`, `
     <h3 class="analysis-h3">${KINDS.site}</h3><div id="ls-bench-site"></div>
     <h3 class="analysis-h3">${KINDS.combined}</h3><div id="ls-bench-combined"></div>
@@ -449,7 +460,10 @@ async function clinical($, R, entry) {
 }
 
 export async function render(rootEl, R, entry) {
-  rootEl.innerHTML = markup(R, entry);
+  // 12-month display-window results (results-12m.json, written by analysis/loess-span/run-window.mjs): optional.
+  let V = null;
+  try { V = await getJSON(`${DIR}results-12m.json?v=${encodeURIComponent(entry.ranAt)}`); } catch { /* section and tile left out */ }
+  rootEl.innerHTML = markup(R, entry, V);
   const $ = (id) => rootEl.querySelector(`#${id}`);
   const spans = R.settings.spans;
   const draws = [];
@@ -555,6 +569,7 @@ export async function render(rootEl, R, entry) {
 
   // (e2) Checked against clinical peaks.
   draws.push(clinical($, R, entry));
+  if (V) draws.push(viewSection($, V));
 
   // (f) Benchmarks.
   const benchCols = (k) => [{ key: 'label', label: 'Smoother' }, { key: 'setting', label: 'Optimal setting' }, { key: 'ratio', label: 'Median error vs LOESS' },
@@ -598,7 +613,7 @@ export async function render(rootEl, R, entry) {
   $('ls-limits-text').innerHTML = `<ul>
     <li>Errors were computed on the original scale, so periods of high concentration carried most weight.</li>
     <li>In short series, the smallest spans fitted each point from 3–4 neighbours, a regime in which the dashboard fit is numerically unstable.</li>
-    <li>Analyses used whole series. Since 2026-12-21 the viral load chart fits only the visible date range by default (Full-series LOESS off), so a given span corresponds to a shorter duration there than in this analysis; Compare sites fits whole series.</li>
+    <li>The primary analysis used whole series. Since 2026-12-21 the viral load chart fits only the visible date range by default (Full-series LOESS off), where a given span corresponds to a shorter duration; Compare sites fits whole series. ${V ? 'The 12-month analysis addressed this post hoc; it covered complete 365-day windows only, not other ranges a viewer may select.' : ''}</li>
     <li>Clinical peaks were province- or region-wide, whereas a sewershed covers one city or part of one; test positivity depends on testing practice, which changed for SARS-CoV-2 after 2022; laboratory methods differed by province.</li>
     <li>Influenza and RSV in the Prairies and Atlantic provinces were compared with regional peaks, as PHAC does not report them by province; the 2022-23 season was not available.</li>
     <li>Data were frozen on ${date}; the analysis is not rerun with the dashboard.</li>
