@@ -18,7 +18,9 @@ Pre-specified plan: [PLAN.md](PLAN.md). Clinical comparison: [PEAKS.md](PEAKS.md
 - **Simulation.** Median peak-date error was smallest at span 0.2 (8 d), compared with 12 d at 0.05 and 25–45 d at spans ≥0.5. At 0.2, 4 further weeks of data changed the fitted value at the last date by a median 36% of the series mean.
 - **Clinical comparison.** For influenza A, influenza B and RSV, the defaults were among the spans with the most consistent wastewater–clinical offset. For SARS-CoV-2 they were not: at 0.2, no local maximum lay within ±6 weeks of the clinical peak in 59% of pairs. A 70-day window gave the most consistent SARS-CoV-2 offset (MAD 14 d at single sites, 12 d combined).
 
-**Conclusions.** The defaults were retained: 0.2 for single sites and 0.1 for combined series. LOESS was retained. The appropriate degree of smoothing corresponded to a duration rather than a fraction of observations, and a fixed window of 70–112 d would suit all four viruses. Adopting a fixed window on the dashboard is a separate decision, and the dashboard was not changed.
+- **12-month display window (post hoc).** On fits restricted to 365-day windows, as the viral load chart draws by default since 2026-12-21, span 0.3 was within 1 SE in 76.3% of 1,774 single-site views, against 66.2% for 0.2 (difference +10.1 percentage points, 95% CI +7.7 to +12.4), and in 75.6% of 422 combined views, against 26.1% for 0.1 (+49.5, 95% CI +43.1 to +55.9).
+
+**Conclusions.** The defaults were retained: 0.2 for single sites and 0.1 for combined series. LOESS was retained. The appropriate degree of smoothing corresponded to a duration rather than a fraction of observations, and a fixed window of 70–112 d would suit all four viruses. Adopting a fixed window on the dashboard is a separate decision, and the dashboard was not changed. On fits restricted to a 12-month window, both defaults were too small and span 0.3 performed best; the choice of default for the viral load chart (Full-series LOESS off) is pending.
 
 ## Methods
 
@@ -38,7 +40,8 @@ Pre-specified plan: [PLAN.md](PLAN.md). Clinical comparison: [PEAKS.md](PEAKS.md
    - excess error of cross-validated span selection: median 7%, 90th percentile 56%.
 7. **End-point revision.** Every 4 weeks during each series' final year, the fitted value at a date was computed with data to that date and again with 28 further days. The mean absolute change was expressed as a proportion of the series mean.
 8. **Secondary selectors (not used).** GCV and AICc assume independent errors, and their modal single-site span was 0.05. Replicate splitting (fit on one replicate, score on another) selected 0.05 in 82% of series. Replicates share sample-level noise, so this measures analytical precision rather than trend.
-9. **Clinical comparison.** Wastewater peaks were compared with provincial or regional laboratory test-positivity peaks. The primary outcome was the consistency (MAD) of the offset. Full rules: [PEAKS.md](PEAKS.md).
+9. **12-month display window (post hoc, after the chart default changed on 2026-12-21).** [run-window.mjs](run-window.mjs) cut each series into non-overlapping 365-day windows ending at its last date, kept windows with ≥30 dates and ≥10 non-zero values, and repeated steps 2–4 within each window, fitting only the data inside it. The difference between the recommended span and each default was tested by paired bootstrap over series (clusters), 2,000 resamples. The clinical comparison was repeated with each pair refitted on 365 d of data: the season for influenza and RSV, and a window centred on the clinical peak for SARS-CoV-2. Output: public/analysis/loess-span/results-12m.json.
+10. **Clinical comparison.** Wastewater peaks were compared with provincial or regional laboratory test-positivity peaks. The primary outcome was the consistency (MAD) of the offset. Full rules: [PEAKS.md](PEAKS.md).
 
 **Implementation notes.**
 
@@ -49,7 +52,7 @@ Pre-specified plan: [PLAN.md](PLAN.md). Clinical comparison: [PEAKS.md](PEAKS.md
 ## Limitations
 
 - Errors were computed on the original scale, so periods of high concentration carried most weight.
-- Whole series were analysed. Since 2026-12-21, the viral load chart fits only the visible date range by default (Full-series LOESS off), so a given span corresponds there to a shorter duration than in this analysis. Compare sites fits whole series.
+- The primary analysis used whole series. The 12-month analysis covered complete 365-day windows only, not other date ranges a viewer may select. Compare sites fits whole series.
 - The data were frozen on 2026-11-15, and the analysis is not rerun with the dashboard.
 - Limitations specific to the clinical comparison are listed in [PEAKS.md](PEAKS.md).
 
@@ -61,6 +64,7 @@ node analysis/loess-span/snapshot.mjs         # freeze current data: snapshot/<d
 node analysis/loess-span/run.mjs              # several minutes; newest snapshot unless one is named
 node analysis/loess-span/run.mjs --summary    # recompute the summary from raw/ (seconds)
 node analysis/loess-span/peaks.mjs            # clinical comparison (about 10 s): peaks.json
+node analysis/loess-span/run-window.mjs       # 12-month display window, post hoc (about 20 s): results-12m.json
 node analysis/loess-span/peaks.mjs --clinical # rebuild reference/clinical-peaks.json from the PHAC files
 LIMIT=40 node analysis/loess-span/run.mjs     # trial on 40 series: overwrites results.json but not raw/; run --summary afterwards
 ```
@@ -76,6 +80,7 @@ All settings are at the top of [run.mjs](run.mjs) and were fixed before the resu
 | [snapshot.mjs](snapshot.mjs) | Freezes the series from `public/data/viral/` |
 | [lib.mjs](lib.mjs) | Smoothers and scoring (pure functions; tests in [test/analysis.test.js](../../test/analysis.test.js)) |
 | [run.mjs](run.mjs) | Full run (worker threads) and summary |
+| [run-window.mjs](run-window.mjs) | Post hoc analysis on 12-month display windows |
 | [peaks.mjs](peaks.mjs) | Clinical comparison, and rebuild of the reference peaks |
 | [reference/clinical-peaks.json](reference/clinical-peaks.json) | Clinical peaks by geography, virus and season (sources inside) |
 | `reference/RVD_WeeklyData_<season>.csv` | PHAC weekly laboratory data, 2023-24 to 2025-26, unmodified (URLs in [PEAKS.md](PEAKS.md)) |
@@ -83,6 +88,7 @@ All settings are at the top of [run.mjs](run.mjs) and were fixed before the resu
 | `raw/` | Per-series results cached by the full run (4.9 MB; rebuilt by `run.mjs`) |
 | `public/analysis/loess-span/results.json` | Summary read by the page |
 | `public/analysis/loess-span/peaks.json` | Clinical comparison read by the page |
+| `public/analysis/loess-span/results-12m.json` | 12-month display-window results read by the page |
 | `public/analysis/loess-span/series.csv` | One row per series: optimal span, 1-SE interval, optimal window, GCV/AICc and replicate spans, relative error at every span |
 | `public/analysis/index.json` | Analyses listed on `/analysis`; `run.mjs` updates this entry |
 

@@ -148,10 +148,31 @@ For influenza and RSV, the defaults remained within the 95% CI of the minimising
 
 For influenza and RSV, the median offset varied by ≤7 d over this range, and not monotonically: it moved later with span for influenza A and earlier for influenza B. The RSV offset was +4 d at both 0.05 and 0.2, and +3 to +5 d for every fixed window, so it was not attributable to smoothing. The 12-day RSV lead reported in Ottawa and Hamilton [8] referred to paediatric hospital and emergency visits rather than provincial laboratory positivity, and the two estimates are not directly comparable. For SARS-CoV-2, the offset increased with span as the fitted curve ceased to resolve individual waves.
 
+### Fits restricted to a 12-month window (post hoc)
+
+After the viral load chart was changed on 2026-12-21 to fit only the visible date range (default 12 months), each pair was refitted on 365 d of data only: the season (late August to late August) for influenza and RSV, and a window centred on the clinical peak for SARS-CoV-2. Matching windows and scoring were unchanged ([run-window.mjs](run-window.mjs); `public/analysis/loess-span/results-12m.json`).
+
+**Table 3. Consistency of the offset on 12-month fits.** MAD in days; default 0.2 (single site) and 0.1 (combined).
+
+| Series | Virus | Pairs | Most consistent span | Equivalent spans (95% CI) | MAD at default (d) | Median offset at default (d) | No local maximum |
+|---|---|---|---|---|---|---|---|
+| Single site | Influenza A | 105 | 1 | 0.9–1 | 20 (14.5–26) | −7 | 1% |
+| | Influenza B | 116 | 0.3 | 0.2–1 | 17 (12–20) | −13 | 0% |
+| | RSV | 101 | 0.25 | 0.05–1 | 9 (7–15) | +7 | 0% |
+| | SARS-CoV-2 | 180 | 0.2 | 0.1–0.3, 0.4 | 15 (13–19) | 0 | 11% |
+| Combined | Influenza A | 17 | 1 | 0.05–1 | 14 (7–35) | −10 | 0% |
+| | Influenza B | 21 | 0.4 | 0.05, 0.15–1 | 18 (7–35) | −17 | 0% |
+| | RSV | 19 | 0.15 | 0.05–1 | 12 (5–18) | +6 | 0% |
+| | SARS-CoV-2 | 32 | 0.25 | 0.05–0.4 | 14 (7–21) | −3 | 9% |
+
+Span 0.3 lay within the equivalence group in every row except single-site influenza A. On 12-month fits, SARS-CoV-2 waves were resolved at 0.2 (no local maximum in 11% of pairs, against 59% on whole series).
+
+For single-site influenza A, the MAD at 0.2 and at 1 was 10 and 10.5 d in 2023-24 (n = 45), and 20.5 and 5.5 d in 2024-25 (n = 60). In an ad hoc check (not part of run-window.mjs), at span 0.2, 21 of the 60 fits in 2024-25 had two maxima ≥50% of the season maximum and ≥3 weeks apart, against 2 of 45 in 2023-24; in those two-wave fits the MAD was 27 d at 0.2 and 6 d at 1. A span near 1 merged the two waves into one maximum near the clinical peak, whereas smaller spans resolved both and located the higher. The result was attributed to the one-peak-per-season matching rule, not to better representation of the data.
 ## Discussion
 
 - **Influenza and RSV.** The defaults (0.2 single site, 0.1 combined) gave offsets as consistent as any span. Wastewater preceded laboratory positivity by a median 10 d for influenza and followed it by 4 d for RSV.
 - **SARS-CoV-2.** SARS-CoV-2 waves lasted 2–4 months, whereas span 0.2 on a 3–4-year series corresponds to 7–10 months; most waves were therefore merged. Spans 0.05–0.1 or a window of about 70 d resolved them.
+- **12-month fits.** When each fit was restricted to 365 d, spans 0.2–0.3 gave offsets as consistent as any span for influenza B, RSV and SARS-CoV-2, with the influenza A exception explained by two-wave seasons.
 - **Fixed window.** A 70-day window was at least as consistent as the best span for SARS-CoV-2 (MAD 14 d against 16.5 d at single sites; 12 d against 17.5 d combined). Windows of 70–112 d were also consistent for influenza and RSV. This agrees with the main analysis, in which the appropriate smoothing corresponded to a duration. Adoption on the dashboard is a separate decision.
 
 ## Limitations

@@ -7,8 +7,9 @@ import { loess } from '../public/js/viral.js';
 import { pick } from '../public/js/analysis.js';
 import {
   zoneRanges, rangeText, spansText, lengthBins, seriesDays, seriesNames, seriesKey, siteSentence, median, pct, signed,
-  clinicalRows, bestWindow, clinicalSentence, leadText, days, REFERENCES,
+  clinicalRows, bestWindow, clinicalSentence, leadText, days, REFERENCES, viewSentence,
 } from '../public/js/analysis-loess-span.js';
+import { views, clusterBoot } from '../analysis/loess-span/run-window.mjs';
 import { covers, peaksFor, seasonDays, peakDay, score, day, iso, parseRvd, seasonOf, clinicalPeaks, RVD_FILES, steadiness, closeGroup, NO_PEAK } from '../analysis/loess-span/peaks.mjs';
 
 const ROOT = join(import.meta.dirname, '..');
@@ -246,4 +247,19 @@ test('clinical-peaks.json and peaks.json are well formed and consistent', () => 
     assert.equal(r.currentSteady, r.steadyGroup.includes(P.current[r.kind]));
     assert.equal(r.currentInBest, r.bestGroup.includes(P.current[r.kind]));
   }
+});
+
+test('12-month views: non-overlapping 365-day windows from the last date back, short ones dropped', () => {
+  const x = Array.from({ length: 100 }, (_, i) => i * 10); // 0..990 every 10 days
+  const v = views(x, x.map(() => 1), { minDates: 30, minNonzero: 10 });
+  assert.deepEqual(v, [{ lo: 63, hi: 99 }, { lo: 26, hi: 62 }]); // (625, 990] and (255, 620]; the remaining 26 dates are too few
+  assert.equal(views(x, x.map((_, i) => (i > 95 ? 1 : 0)), { minDates: 30, minNonzero: 10 }).length, 0);
+});
+
+test('12-month views: cluster bootstrap resamples series, and the sentence reports the difference', () => {
+  const ci = clusterBoot([[1, 1], [0], [0, 0, 0]], rng(1), 500);
+  assert.ok(ci[0] >= 0 && ci[1] <= 1 && ci[0] < ci[1]);
+  const V = { current: { site: 0.2, combined: 0.1 }, span: { site: { views: 10, series: 4, datesMedian: 53, recommended: 0.3, recommendedInZone: 0.76, currentInZone: 0.66, diff: 0.1, diffCi: [0.077, 0.124], tied: false } } };
+  assert.match(viewSentence(V, 'site'), /^Single site \(n = 10 views of 4 series; median 53 sampling dates per view\): the proportion within 1 SE was highest at 0\.3 \(76%\), against 66% for the default 0\.2; difference \+10 percentage points \(95% CI \+7\.7 to \+12\.4/);
+  assert.match(viewSentence({ ...V, span: { site: { ...V.span.site, recommended: 0.2 } } }, 'site'), /default \(0\.2\) was retained/);
 });
