@@ -147,6 +147,12 @@ if (process.argv[1] && import.meta.filename === process.argv[1]) {
         kind, virus, pairs: idx.length, series: new Set(idx.map((i) => all[i].si)).size,
         steadiest: steady.best, steadyGroup: steady.group, currentSteady: steady.group.includes(current[kind]),
         atDefault: spans.find((x) => x.value === current[kind]), bestWindow: bw && { value: bw.value, consistency: bw.consistency }, rows,
+        // By season: MAD at the default and at the most consistent span (a season with two waves can favour a curve that merges them).
+        bySeason: [...new Set(idx.map((i) => all[i].season))].sort().map((season) => {
+          const ii = idx.filter((i) => all[i].season === season);
+          const at = (v) => { const j = settings.findIndex((st) => st.type === 'span' && st.value === v); return r2(steadiness(ii.map((i) => offs[i][j]).filter(Boolean))); };
+          return { season, pairs: ii.length, atDefault: at(current[kind]), atSteadiest: steady.best == null ? null : at(steady.best) };
+        }),
       });
     }
   }

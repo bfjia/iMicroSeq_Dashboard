@@ -288,6 +288,64 @@ function table(columns, rows) {
     <tbody>${rows.map((r) => `<tr${r.cls ? ` class="${r.cls}"` : ''}>${columns.map((c) => `<td${cls(c)}>${esc(r[c.key] ?? '–')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
+// ─── Fits restricted to a 12-month display window (results-12m.json, written by analysis/loess-span/run-window.mjs) ──
+
+// One kind's result on 12-month views, as a sentence.
+export function viewSentence(V, kind) {
+  const s = V.span[kind], cur = V.current[kind];
+  const head = `${kind === 'site' ? 'Single site' : 'Combined'} (n = ${s.views} views of ${s.series} series; median ${s.datesMedian} sampling dates per view): `
+    + `the proportion within 1 SE was highest at ${s.recommended} (${pct(s.recommendedInZone)})`;
+  if (s.recommended === cur) return `${head}; the default (${cur}) was retained.`;
+  return `${head}, against ${pct(s.currentInZone)} for the default ${cur}; difference ${pts(s.diff)} percentage points (95% CI ${pts(s.diffCi[0])} to ${pts(s.diffCi[1])}; bootstrap over series)`
+    + `${s.tied ? ', not significant' : ''}.`;
+}
+const viewPick = (V) => {
+  const a = V.span.site.tied ? V.current.site : V.span.site.recommended, b = V.span.combined.tied ? V.current.combined : V.span.combined.recommended;
+  return a === b ? String(a) : `${a} / ${b}`;
+};
+const viewTile = (V) => {
+  const s = V.span.site, c = V.span.combined;
+  return `Post hoc, fits on ${V.settings.viewDays}-day windows as drawn by the viral load chart (${s.views} single-site, ${c.views} combined views). `
+    + `Span ${s.recommended} within 1 SE in ${pct(s.recommendedInZone)} vs ${pct(s.currentInZone)} for ${V.current.site} (single site; ${pts(s.diff)} points, 95% CI ${pts(s.diffCi[0])} to ${pts(s.diffCi[1])}); `
+    + `${c.recommended} in ${pct(c.recommendedInZone)} vs ${pct(c.currentInZone)} for ${V.current.combined} (combined; ${pts(c.diff)}, ${pts(c.diffCi[0])} to ${pts(c.diffCi[1])}). Defaults not changed.`;
+};
+
+async function viewSection($, V) {
+  const spans = V.settings.spans, kinds = Object.keys(V.span);
+  const rows = kinds.flatMap((k) => V.span[k].curve.map((p) => ({ kind: KINDS[k], span: p.value, inZone: p.inZone, median: p.median, newest: V.span[k].newestInZone[spans.indexOf(p.value)] })));
+  const ps = [
+    embed($('ls-view-share'), kindLines(rows, { field: 'inZone', title: 'Proportion within 1 SE of minimum', format: '.0%', current: V.current })),
+    embed($('ls-view-median'), kindLines(rows, { field: 'median', title: 'Median relative CV error', format: '.2f', current: V.current })),
+  ];
+  const W = V.window.site, WC = V.window.combined;
+  const newest = (k) => { const z = V.span[k].newestInZone, m = Math.max(...z); return `${spansText(zoneRanges(spans, z.map((v) => v >= m - 0.02)))} (${pct(m)})`; };
+  $('ls-view-text').innerHTML = `<ul>${kinds.map((k) => `<li>${esc(viewSentence(V, k))}</li>`).join('')}</ul>
+    <p>Restricted to the most recent view of each series (the chart's opening view; ${V.span.site.newestViews} and ${V.span.combined.newestViews} views), the proportion within 1 SE was highest at ${newest('site')} for single sites and ${newest('combined')} for combined series.
+    The best single span gave a median relative error of ${times(W.spanRel.median)} (single site, span ${W.bestSpan}) and ${times(WC.spanRel.median)} (combined, ${WC.bestSpan}); the best fixed window, ${W.bestWindow} d, gave ${times(W.windowRel.median)} and ${times(WC.windowRel.median)}.
+    Within a 365-day view, span 0.3 corresponds to a local window of about ${Math.round(0.3 * 365)} d, comparable to the 70–112-d windows favoured in the whole-series and clinical analyses.</p>`;
+  dataTable($('ls-view-table'), [{ key: 'kind', label: 'Series' }, { key: 'span', label: 'Span' }, { key: 'inZone', label: 'Proportion within 1 SE' }, { key: 'newest', label: 'Proportion within 1 SE, most recent view' }, { key: 'median', label: 'Median relative error' }],
+    rows, { file: 'loess-span-12-month', title: 'All spans (data table)' });
+  const C = V.clinical;
+  $('ls-view-clin-text').innerHTML = `<p>Each of ${C.pairs} pairs (${C.series} series) was refitted on a 365-day window only: the season (late August to late August) for influenza and RSV, and a window centred on the clinical peak for SARS-CoV-2. Matching and scoring as above.</p>`;
+  const cols = [{ key: 'kind', label: 'Series' }, { key: 'virus', label: 'Virus' }, { key: 'pairs', label: 'Season peaks' }, { key: 'best', label: 'Most consistent span' },
+    { key: 'group', label: 'Equivalent spans (95% CI)' }, { key: 'inBest', label: 'Default equivalent' }, { key: 'mad', label: 'MAD at default (d)' },
+    { key: 'offset', label: 'Median offset at default (d)' }, { key: 'edge', label: 'No local maximum' }, { key: 'window', label: 'Most consistent window (MAD, d)' }];
+  $('ls-view-clin-table').innerHTML = table(cols, C.results.map((r) => ({
+    kind: KINDS[r.kind], virus: r.virus, pairs: r.pairs, best: r.steadiest ?? '–', group: rangeText(zoneRanges(spans, spans.map((v) => (r.steadyGroup.includes(v) ? 1 : 0)))),
+    inBest: r.currentSteady ? 'Yes' : 'No', mad: r.atDefault.consistency == null ? 'n/a' : `${r.atDefault.consistency}${ci(r.atDefault.consistencyCi)}`,
+    offset: days(r.atDefault.medianOffset), edge: pct(r.atDefault.edge, 0), window: r.bestWindow ? `${r.bestWindow.value} d (${r.bestWindow.consistency})` : '–',
+    cls: r.currentSteady ? '' : 'analysis-flag',
+  })));
+  const fa = C.results.find((r) => r.kind === 'site' && r.virus === 'Influenza A');
+  if (fa && !fa.currentSteady && fa.bySeason?.length) {
+    $('ls-view-clin-table').insertAdjacentHTML('beforeend', `<p class="analysis-text">Influenza A, single sites: span ${fa.steadiest} was most consistent overall, but by season the MAD at ${V.current.site} and at ${fa.steadiest} was `
+      + `${fa.bySeason.map((s) => `${s.atDefault} and ${s.atSteadiest} d in ${s.season} (n = ${s.pairs})`).join('; ')}. `
+      + 'The difference arose in 2024-25, when smaller spans resolved two influenza A waves at many sites: a span near 1 merged them into one maximum close to the clinical peak, whereas smaller spans located the higher wave. '
+      + 'The result reflects the one-peak-per-season matching rule rather than better representation of the data.</p>');
+  }
+  await Promise.all(ps);
+}
+
 function tiles(R, V) {
   const site = R.span.site, comb = R.span.combined;
   const alt = R.benchmarks.site.filter((b) => b.method !== 'loess2').sort((a, b) => a.medianRatio - b.medianRatio)[0];
