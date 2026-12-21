@@ -1,0 +1,9 @@
+[
+  {
+    "id": "loess-span",
+    "title": "Which LOESS span should the viral load charts use?",
+    "summary": "Each span is scored on how well it predicts viral load data the curve has not seen, at every site, with peaks, the latest weeks and other smoothers checked.",
+    "dataAsOf": "2026-11-15T17:03:43.439Z",
+    "ranAt": "2026-12-21T12:52:35.608Z"
+  }
+]
