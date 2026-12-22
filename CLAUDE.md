@@ -25,9 +25,10 @@ Proof-of-concept dashboard for the [Canadian iMicroSeq Data Portal](https://imic
 | `public/js/api.js` | `gql()` (proxy; also direct if the proxy fails or is slow), SQON helpers, `aliased()`/`aliasedMany()` multi-block queries, `fieldList()` |
 | `public/js/charts.js` | Vega-Lite config, panel loading/error states, data tables, URL state, footer |
 | `public/js/index.js`, `public/js/map.js` | At a Glance page |
-| `public/js/dashboard.js`, `public/js/viral.js` | Interactive Dashboard page |
+| `public/js/dashboard.js`, `public/js/viral.js` | Interactive Dashboard page (`public/js/viral.js` and `public/js/compare.js` also draw the beta graphs, with `beta: true`) |
 | `public/qa.html`, `public/js/qa.js` | Data quality checks page (not in the menu; linked from the dashboard footer) |
-| `public/beta.html` | Beta page at `/beta` (linked from no page): empty for now; old `#ask` and compare links redirect |
+| `public/beta.html`, `public/js/beta.js` | Beta page at `/beta` (linked from no page): viral loads and Compare sites graphs with the trend and wave peaks the wave characteristics analysis recommends, for review; old `#ask` and compare links redirect |
+| `public/js/waves.js` | Beta graphs' method: 196-day LOESS on the log scale, wave peaks, spline check. Same maths as `analysis/wave-characteristics/lib.mjs` (`test/beta.test.js` checks) |
 | `public/compare.html`, `public/js/compare.js` | Compare sites at `/compare`: viral load trends at up to 15 sites, each as % of its own peak; linked from viral loads |
 | `public/analysis.html`, `public/js/analysis.js` | Analyses at `/analysis` (linked from no page): list from `public/analysis/index.json`, `?a=<id>` loads `public/js/analysis-<id>.js` with its committed results file |
 | `public/js/analysis-loess-span.js` | LOESS span analysis page part: every number from `public/analysis/loess-span/results.json` and `public/analysis/loess-span/peaks.json` |
