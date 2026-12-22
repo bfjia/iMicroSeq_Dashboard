@@ -436,7 +436,7 @@ export function viralSpec(rows, { unit, yTitle, showLine, log, single, norm, nar
 
 // Beta graph (beta.html): viralSpec's chart plus the days too recent to date a peak (shaded), the dashboard's own
 // trend to compare with (rows' valueOld, dashed) and a diamond per wave peak (hollow: not sure).
-const OLD_TREND = 'Dashboard trend today';
+export const OLD_TREND = 'Dashboard trend today';
 export function betaSpec(spec, { peaks, recent, old }) {
   const [, , trend] = spec.layer;
   const { x, y } = trend.encoding;
