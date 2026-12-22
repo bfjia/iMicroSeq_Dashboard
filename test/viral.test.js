@@ -236,7 +236,7 @@ test('parseRecord: organism, value rules, PMMoV ratio in the same unit only', ()
     [PMMOV, '(blank)', 'gc/mL', 1000, null],
     ['Influenza A virus', 'M', 'gc/L', 5, null],
   ]);
-  const capped = parseRecord(rec({ gene_symbol_1: 'N1', diagnostic_measurement_value_1: '2500', diagnostic_measurement_unit_1: 'u' }));
+  const capped = parseRecord(rec({ gene_symbol_1: 'N1', diagnostic_measurement_value_1: '60000', diagnostic_measurement_unit_1: 'copies per mililiter (C/ml)' }));
   assert.equal(capped.targets.length, 0);
   const zeroPm = parseRecord(rec({
     target_taxonomic_name_1: SARS2, diagnostic_measurement_value_1: '3', diagnostic_measurement_unit_1: 'u',
@@ -255,7 +255,7 @@ test('parseRecord counts data quality issues', () => {
   const qa = makeQa();
   parseRecord(rec({ sample_collection_start_date: '' }), qa);
   parseRecord(rec({
-    target_taxonomic_name_1: SARS2, diagnostic_measurement_value_1: '2500', diagnostic_measurement_unit_1: 'u',
+    target_taxonomic_name_1: SARS2, diagnostic_measurement_value_1: '60000', diagnostic_measurement_unit_1: 'copies per mililiter (C/ml)',
     target_taxonomic_name_2: SARS2, diagnostic_measurement_value_2: '<LOD', diagnostic_measurement_unit_2: 'u',
     target_taxonomic_name_3: SARS2, diagnostic_measurement_value_3: 'Not Provided [GENEPIO:0001668]', diagnostic_measurement_unit_3: 'u',
   }), qa);

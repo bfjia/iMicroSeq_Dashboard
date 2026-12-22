@@ -59,11 +59,11 @@ export function parseRecord(d, qa = makeQa()) {
     const unit = d[`diagnostic_measurement_unit_${i}`];
     if (![tax, gene, raw, unit].some((x) => trimBrackets(x))) continue;
     const organism = viralOrganism(tax);
-    const value = viralValue(organism, raw);
+    const value = viralValue(organism, raw, unit);
     if (value == null) {
       const s = String(raw ?? '').trim();
       if (isNull(s)) qa.missing += 1;
-      else if (viralValue('', s) != null) qa.capped += 1; // a number, dropped by the SARS-CoV-2 cap
+      else if (viralValue('', s) != null) qa.capped += 1; // a number, dropped by the SARS-CoV-2 limit
       else {
         qa.text += 1;
         qa.textValues[s] = (qa.textValues[s] || 0) + 1;

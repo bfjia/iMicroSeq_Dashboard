@@ -5,7 +5,7 @@ import { gql, aliased, aliasedMany, and, isIn, not, dateRange, periodRange, year
 import { trimBrackets, isNull, parseCoord, valuePattern } from './rules.js';
 import {
   COMPLETENESS_FIELDS, REQUIRED_FIELDS, QA_NAME_FIELDS, QA_GROUP_FIELDS, QA_MAX_GROUPS, QA_DEFAULTS, QA_FILTER_FIELD, EXPLORER_FIELDS,
-  DATE_FIELD, ACTIVE_DAYS, PALETTE, OTHER_COLOR, SARS2_MAX,
+  DATE_FIELD, ACTIVE_DAYS, PALETTE, OTHER_COLOR,
 } from './config.js';
 import {
   embed, panel, whenVisible, dataTable, viralMeta, fmt, setFooter, getParam, setParams, slowNote, linkTo, LINK_TIP, LINK_COL, SPINNER,
@@ -628,7 +628,7 @@ async function measurements(el, tableEl) {
     ['Plotted', q.plotted, OK],
     ['Not provided / blank', q.missing, OTHER_COLOR],
     ['Text, not a number', q.text, ISSUE],
-    [`SARS-CoV-2 above the cap (>${SARS2_MAX})`, q.capped, PALETTE[3]],
+    ['SARS-CoV-2 above the limit for its unit', q.capped, PALETTE[3]],
   ];
   const total = cats.reduce((s, c) => s + c[1], 0);
   let start = 0;

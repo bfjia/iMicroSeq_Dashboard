@@ -1,6 +1,6 @@
 # Independent review of the three published wastewater trend analyses
 
-Reviewed: [LOESS span](../loess-span/README.md), [wave characteristics](../wave-characteristics/README.md) and [SARS-CoV-2 waves](../sars-cov-2-waves/README.md), as published on `/analysis`. New data: snapshot of 2026-12-22. The published analyses, their results and the dashboard were not changed.
+Reviewed: [LOESS span](../loess-span/README.md), [wave characteristics](../wave-characteristics/README.md) and [SARS-CoV-2 waves](../sars-cov-2-waves/README.md), as published on `/analysis`. New data: snapshot of 2026-12-22. The findings below describe the analyses as first published. They were corrected later on 2026-12-22 (see [Corrections made](#corrections-made)).
 
 ## Summary
 
@@ -46,9 +46,11 @@ All checks in steps 4–6 were designed during the review and are therefore expl
 
 | Unit | Sites | Sites losing ≥5% of values | Values dropped |
 |---|---|---|---|
-| Copies per millilitre | 209 | 3 | <1% |
+| Copies per millilitre | 209 | 3 (see note) | <1% |
 | Copies per litre | 31 | 30 | 68% |
 | Copies per gram | 5 | 5 | 21% |
+
+Note: the table uses the longest series of each site. Among all 259 series in copies per millilitre, 15 lost ≥5% of their values and 7 lost ≥25% (12 in Ontario, 3 in Alberta), so the limit also removed ordinary values in this unit.
 
 In 30 usable series that lost ≥5% of their values, 32 of the 44 waves in the full data (73%) were not found after the limit was applied, and 15 waves were found only because of it. Dates of waves found in both cases hardly moved (median 1 d). None of the three analyses mentions the limit. It also affects the charts on the dashboard.
 
@@ -171,6 +173,15 @@ In order of effect on the socioeconomic comparison:
 5. The published pages should state that spans 0.1–0.25 are equivalent, that the number of named sites is 60–65 per seasonal virus, and that the gain for SARS-CoV-2 at the observed degree of sharing is about 8%.
 6. The neighbour spline should not be adopted on the dashboard at present.
 
+## Corrections made
+
+Made on 2026-12-22, after the review.
+
+1. **Limit.** The limit of 2,000 was replaced by 50,000 copies/ml, or the same concentration in copies per litre (50 million). Other units have no limit. The number of values dropped fell from 51,642 to 19.
+2. **Sites.** Series without a site name and the laboratory blank are no longer included in snapshots as sites. No copies remained among named sites. Single buildings were kept in the comparison of smoothers; their exclusion is recommended for the socioeconomic comparison.
+3. **Analyses.** All three were rerun on the corrected snapshot of 2026-12-22, and their text was revised. Their current results replace the "published" figures quoted here.
+4. **Not changed.** The 10% height rule (recommendation 4) was kept and is stated as a limitation.
+
 ## Reproduction
 
 ```bash
@@ -184,7 +195,7 @@ The reruns were made in a copy of the repository in which the only snapshot was 
 
 | Path | Content |
 |---|---|
-| `snapshot/2026-12-22.json.gz` | Snapshot as the dashboard processes it. Kept here because the published scripts use the newest file in `../loess-span/snapshot/`. |
+| `snapshot/2026-12-22.json.gz` | Snapshot as the dashboard processes it. The corrected snapshot of the same date is in `../loess-span/snapshot/`. |
 | `snapshot/2026-12-22-no-cap.json.gz` | The same records without the 2,000 limit |
 | `reruns/` | Results of the published scripts on new data (`-today`) and corrected inputs (`-cleaned`) |
 | [data.mjs](data.mjs) | Shared input and definitions |

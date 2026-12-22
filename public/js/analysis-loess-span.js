@@ -311,7 +311,7 @@ const viewTile = (V) => {
     + `${c.recommended} in ${pct(c.recommendedInZone)} vs ${pct(c.currentInZone)} for ${V.current.combined} (combined; ${pts(c.diff)}, ${pts(c.diffCi[0])} to ${pts(c.diffCi[1])}). Defaults not changed.`;
 };
 
-async function viewSection($, V) {
+async function viewSection($, V, bestWindows) {
   const spans = V.settings.spans, kinds = Object.keys(V.span);
   const rows = kinds.flatMap((k) => V.span[k].curve.map((p) => ({ kind: KINDS[k], span: p.value, inZone: p.inZone, median: p.median, newest: V.span[k].newestInZone[spans.indexOf(p.value)] })));
   const ps = [
@@ -323,7 +323,7 @@ async function viewSection($, V) {
   $('ls-view-text').innerHTML = `<ul>${kinds.map((k) => `<li>${esc(viewSentence(V, k))}</li>`).join('')}</ul>
     <p>When only the most recent view of each series was considered (the view with which the chart opens; ${V.span.site.newestViews} and ${V.span.combined.newestViews} views), the best spans were ${newest('site')} for single sites and ${newest('combined')} for combined series.
     The best single span gave a median relative error of ${times(W.spanRel.median)} (single site, span ${W.bestSpan}) and ${times(WC.spanRel.median)} (combined, ${WC.bestSpan}); the best fixed window, ${W.bestWindow} d, gave ${times(W.windowRel.median)} and ${times(WC.windowRel.median)}.
-    Larger spans were favoured here than for whole records because a span is a share of the data: in a 365-day view, span 0.3 covers about ${Math.round(0.3 * 365)} d, which is similar to the 70–112-d windows favoured in the whole-series and clinical analyses.</p>`;
+    Larger spans were favoured here than for whole records because a span is a share of the data: in a 365-day view, span 0.3 covers about ${Math.round(0.3 * 365)} d, which is of the same order as the windows favoured in the whole-series analysis (${bestWindows}).</p>`;
   dataTable($('ls-view-table'), [{ key: 'kind', label: 'Series' }, { key: 'span', label: 'Span' }, { key: 'inZone', label: 'Proportion within 1 SE' }, { key: 'newest', label: 'Proportion within 1 SE, most recent view' }, { key: 'median', label: 'Median relative error' }],
     rows, { file: 'loess-span-12-month', title: 'All spans (data table)' });
   const C = V.clinical;
@@ -341,7 +341,7 @@ async function viewSection($, V) {
   if (fa && !fa.currentSteady && fa.bySeason?.length) {
     $('ls-view-clin-table').insertAdjacentHTML('beforeend', `<p class="analysis-text">Influenza A, single sites: span ${fa.steadiest} was most consistent overall, but by season the MAD at ${V.current.site} and at ${fa.steadiest} was `
       + `${fa.bySeason.map((s) => `${s.atDefault} and ${s.atSteadiest} d in ${s.season} (n = ${s.pairs})`).join('; ')}. `
-      + 'The difference arose in 2024-25, when many sites had two influenza A waves. Smaller spans separated them and dated the higher one, whereas a span near 1 merged them into a single peak close to the clinical one. '
+      + 'The difference arose mainly in 2024-25, when many sites had two influenza A waves. Smaller spans separated them and dated the higher one, whereas a span near 1 merged them into a single peak close to the clinical one. '
       + 'The result therefore reflects the rule of matching one peak per season, not a better representation of the data.</p>');
   }
   await Promise.all(ps);
@@ -400,7 +400,7 @@ function markup(R, entry, V) {
       <p><strong>Objective.</strong> To choose the span by how well the trend predicts samples it has not seen, rather than by eye, and to test whether another smoother performs better.</p>
       <p><strong>Methods.</strong> Each series was fitted with ${S.spans.length} spans (${S.spans[0]} to ${S.spans.at(-1)}) and ${S.windows.length} fixed windows (${S.windows[0]} to ${S.windows.at(-1)} d). Prediction error was estimated by cross-validation: blocks of ${S.block} days were hidden in turn and predicted from the rest. Spans whose error was within 1 SE of the lowest were considered equivalent. Peak dates were checked in ${R.sim.series} simulated series with known peaks and against the peaks of provincial laboratory test positivity (Public Health Agency of Canada, PHAC; 2023-24 to 2025-26).${V ? ` Post hoc, the analysis was repeated with trends fitted to ${V.settings.viewDays} days only, as the viral load chart does by default.` : ''}</p>
       <p><strong>Results.</strong> ${abstractResults(R, V)}</p>
-      <p><strong>Conclusions.</strong> For whole records, the default spans predicted about as well as any other, and LOESS was retained. ${V ? 'For 12-month views, larger spans predicted better; the defaults were not changed. ' : ''}The best amount of smoothing corresponded to a number of days rather than to a share of the samples. Whether these trends date epidemic waves accurately is a separate question, addressed in the <a href="?a=wave-characteristics">analysis of wave characteristics</a>, which recommends a fixed window for that purpose.</p>
+      <p><strong>Conclusions.</strong> For whole records, the default spans predicted about as well as any other, and LOESS was retained. The default is one of several equivalent spans, not a distinct optimum. ${V ? 'For 12-month views, larger spans predicted better; the defaults were not changed. ' : ''}The best amount of smoothing corresponded to a number of days rather than to a share of the samples. Whether these trends date epidemic waves accurately is a separate question, addressed in the <a href="?a=wave-characteristics">analysis of wave characteristics</a>, which recommends a fixed window for that purpose.</p>
     </div>
     ${tiles(R, V)}`)}
   ${section('ls-how', 'Methods', '', '<div class="analysis-method" id="ls-method"></div>')}
@@ -648,7 +648,7 @@ export async function render(rootEl, R, entry) {
 
   // (e2) Checked against clinical peaks.
   draws.push(clinical($, R, entry));
-  if (V) draws.push(viewSection($, V));
+  if (V) draws.push(viewSection($, V, `${R.window.combined.bestWindow} d for combined series, ${R.window.site.bestWindow} d for single sites`));
 
   // (f) Benchmarks.
   const benchCols = (k) => [{ key: 'label', label: 'Smoother' }, { key: 'setting', label: 'Best setting' }, { key: 'ratio', label: 'Median error vs LOESS' },
@@ -678,6 +678,7 @@ export async function render(rootEl, R, entry) {
   const date = new Date(R.dataAsOf).toISOString().slice(0, 10);
   $('ls-method').innerHTML = `
     <p><strong>Data.</strong> All viral load series drawn by the dashboard were copied on ${date} and not updated afterwards. A series was one combination of site, organism, gene and unit; cities with ≥2 sites and provinces were included as combined series. Values were the means per sampling date shown on the charts. Series with &lt;${R.settings.minDates} sampling dates or &lt;${R.settings.minNonzero} non-zero values were excluded (n = ${R.counts.series} retained).</p>
+    <p><strong>Correction.</strong> The first version of this analysis (snapshot of 2026-11-15) counted averages of records without a site name as single sites, and used SARS-CoV-2 data from which values above 2,000 had been removed whatever their unit. Both errors were corrected on 2026-12-22 and the analysis was rerun. The defaults were retained in both versions.</p>
     <p><strong>Smoother.</strong> The dashboard's own LOESS was used, with degree 2 and tricube weights [1]. The span is the share of a series' dates used to fit each point. Fixed windows of ${R.settings.windows[0]}–${R.settings.windows.at(-1)} d were fitted in the same way and widened where they contained too few samples.</p>
     <p><strong>Cross-validation.</strong> Each series was cut into ${R.settings.block}-day blocks, which were dealt in turn into ${R.settings.folds} groups (folds) [3]. One fold at a time was hidden, the trend was fitted to the other ${R.settings.folds - 1}, and its squared error on the hidden dates was added up. Whole blocks were hidden because neighbouring samples are autocorrelated: a single hidden sample is predicted best by copying its neighbours, so leave-one-date-out validation favours undersmoothing.</p>
     <p><strong>Choice of the span.</strong> Spans with an error within 1 SE (calculated across folds) of the lowest in a series were considered equivalent (one-standard-error rule [2]). The recommended default was the span that was equivalent to the best in the largest proportion of series. Its difference from the current default was tested by bootstrap over series (2,000 resamples).</p>

@@ -109,7 +109,7 @@ Shared by the browser and the build in `public/js/rules.js`; constants in `publi
 | Viral assay | Only `VIRAL_ASSAY` (RT-PCR) records. |
 | Target organism | A blank target taxon counts as SARS-CoV-2. |
 | Viral blanks | In the viral files, a blank or null-term city, site, gene or unit is one "(blank)" option, shown as "Not Provided" (`blankName()`). Provinces keep "Not Applicable", which the menu leaves out. |
-| SARS-CoV-2 cap | Values above `SARS2_MAX` (2000) are dropped before averaging. The cap ignores units; kept from the old site. |
+| SARS-CoV-2 limit | Values above `SARS2_MAX` are dropped before averaging, as likely entry errors: 50,000 copies/ml, or the same concentration in copies/L (50 million). Other units have no limit. Until 2026-12-22 the limit was 2,000 whatever the unit, which removed most values in copies/L (`analysis/review-2026-12-22/README.md`). |
 | Plottable values | Numeric text only. |
 | Averages | Per-date mean and SEM. "All" views combine `[n, sum, sumsq]` exactly. |
 | LOESS | Tricube weights, degree 2, span `LOESS_SPAN` (0.2) for one site and `LOESS_SPAN_AREA` (0.1) when several sites are combined (city or site "All"); the old site used 0.2 throughout and identical to R `loess(surface = "direct")`. Viewers can change the span on the page, within `LOESS_SPAN_MIN` to `LOESS_SPAN_MAX` (0.05 to 1). Fitted values are clamped at 0 and drawn as a monotone curve (smooth, never overshoots). With few points (e.g. 52 weekly dates with Full-series off) each local fit uses ~10 neighbours, so the curve follows the data closely. R reference scripts in `scripts/smoothing/`. |

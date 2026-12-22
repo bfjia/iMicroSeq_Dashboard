@@ -44,13 +44,13 @@ export function viralOrganism(taxon) {
   return t && !isNull(t) ? t : SARS2;
 }
 
-// Measurement text -> number, or null if not plottable (SARS-CoV-2 cap applied).
-export function viralValue(organism, raw) {
+// Measurement text -> number, or null if not plottable (SARS-CoV-2 limit of its unit applied).
+export function viralValue(organism, raw, unit) {
   const s = String(raw ?? '').trim();
   if (!/^-?\d+(\.\d+)?(e[-+]?\d+)?$/i.test(s)) return null;
   const v = Number(s);
   if (!Number.isFinite(v)) return null;
-  if (organism === SARS2 && v > SARS2_MAX) return null;
+  if (organism === SARS2 && v > (SARS2_MAX[blankName(unit)] ?? Infinity)) return null;
   return v;
 }
 

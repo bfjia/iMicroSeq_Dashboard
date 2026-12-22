@@ -15,6 +15,23 @@ Status: matching rules were specified on 2026-12-21, before any wastewater peak 
 
 **Conclusions.** The defaults were adequate for influenza and RSV but not for SARS-CoV-2. A fixed window of 70–112 d would be adequate for all four viruses.
 
+## Rerun on corrected data (2026-12-22)
+
+The comparison was repeated on the snapshot of 2026-12-22, without averages counted as single sites and with a limit on SARS-CoV-2 values that depends on the unit. The number of pairs fell from 591 to 451 (351 single site, 100 combined; 256 series). The Summary above and the tables below describe the first version (snapshot 2026-11-15); the results page shows the rerun.
+
+| Series | Virus | Pairs | Equivalent spans (95% CI) | MAD at default (d) | Median offset at default (d) | No local maximum |
+|---|---|---|---|---|---|---|
+| Single site (0.2) | Influenza A | 72 | 0.05–0.35 | 18 (12.5–21) | −3 | 0% |
+| | Influenza B | 80 | 0.05–0.5 | 10.5 (8–17) | −13 | 0% |
+| | RSV | 66 | 0.05–0.4 | 10 (7–17) | +4 | 3% |
+| | SARS-CoV-2 | 133 | 0.05 | not defined | +28 | 57% |
+| Combined (0.1) | Influenza A | 20 | 0.05–0.45 | 14 (7–28) | −0.5 | 5% |
+| | Influenza B | 23 | 0.05–0.5 | 10 (5–17.5) | −10 | 0% |
+| | RSV | 22 | 0.05–0.4 | 14 (7–21) | +2 | 0% |
+| | SARS-CoV-2 | 35 | 0.05 | 33 (18.5 to not defined) | +8 | 49% |
+
+The conclusions for whole-series fits were unchanged: the defaults were adequate for influenza and RSV but not for SARS-CoV-2, for which a 70-day window gave the most consistent offset (MAD 15 d single site, 13 d combined). On 12-month fits, span 0.2 was no longer among the equivalent spans for influenza B at single sites (0.35 and 0.45–1), nor 0.1 for combined RSV (0.15–1).
+
 ## Background
 
 Published reports give national peaks only, by week:
