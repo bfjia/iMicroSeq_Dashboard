@@ -1,0 +1,35 @@
+{
+ "Influenza A": {
+  "series": 30,
+  "pairs": 60,
+  "madSameSeason": 17,
+  "madOtherSeason": 40,
+  "difference": -23,
+  "ci": [
+   -36.25,
+   -15.75
+  ]
+ },
+ "Influenza B": {
+  "series": 31,
+  "pairs": 77,
+  "madSameSeason": 11,
+  "madOtherSeason": 18.25,
+  "difference": -7.25,
+  "ci": [
+   -13.5,
+   0.5
+  ]
+ },
+ "RSV": {
+  "series": 38,
+  "pairs": 81,
+  "madSameSeason": 11,
+  "madOtherSeason": 29.13,
+  "difference": -18.12,
+  "ci": [
+   -21.88,
+   -7.49
+  ]
+ }
+}
