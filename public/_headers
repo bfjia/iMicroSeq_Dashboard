@@ -1,11 +1,12 @@
 # Browser caching for static files (Cloudflare Workers static assets).
-# Code and viral data change on deploy, so keep them short; images and map shapes rarely change.
+# Scripts import from each other, so old and new ones must never mix after a deploy: no-cache = keep a copy, but ask
+# on every page load whether it is still current (304, no download, if so). Images and map shapes rarely change.
 /js/*
-  Cache-Control: public, max-age=300
+  Cache-Control: no-cache
 /data/viral/*
   Cache-Control: public, max-age=3600
 /analysis/*
-  Cache-Control: public, max-age=300
+  Cache-Control: no-cache
 /img/*
   Cache-Control: public, max-age=604800
 /data/CAN.geo.json
