@@ -146,6 +146,11 @@ test('analysis page: every analysis listed has its page module and results file'
   for (const s of r.series) assert.ok(s.inZone.length === r.settings.spans.length && s.rel.length === r.settings.spans.length);
 });
 
+test('scripts are checked for a newer version on every load: old and new ones must not mix after a deploy', () => {
+  const h = readFileSync(join(ROOT, 'public/_headers'), 'utf8').replaceAll('\r', '');
+  for (const p of ['/js/*', '/analysis/*']) assert.ok(h.includes(`\n${p}\n  Cache-Control: no-cache\n`), p);
+});
+
 // ─── Checked against clinical peaks ───────────────────────────────────────────
 
 test('peaks: day and iso round-trip, seasons run late August to late August', () => {
