@@ -137,7 +137,9 @@ export const NULL_TERMS = [
 // Viral loads (applied by the scheduled build, scripts/build-viral-loads.mjs).
 export const VIRAL_ASSAY = 'Reverse transcription polymerase chain reaction assay';
 export const SARS2 = 'Severe acute respiratory syndrome coronavirus 2';
-export const SARS2_MAX = 2000; // SARS-CoV-2 values above this are dropped before averaging
+// SARS-CoV-2 values above these are dropped before averaging: far above any ordinary sample, so only likely entry errors go.
+// The same concentration in both units (1 ml = 1/1000 L). Units not listed have no limit.
+export const SARS2_MAX = { 'copies per mililiter (C/ml)': 5e4, 'copies per liter (C/L)': 5e7 };
 export const PMMOV = 'Pepper mild mottle virus';
 // Unit a combined view (City or Site "All") starts at, spelled as the portal stores it (without the [id]).
 export const VIRAL_UNIT = 'copies per mililiter (C/ml)';

@@ -7,6 +7,7 @@ import { rng, gauss, quantile } from '../loess-span/lib.mjs';
 import { parseRvd, RVD_FILES, VIRUS } from '../loess-span/peaks.mjs';
 import { waves, match, covered, daily } from '../wave-characteristics/lib.mjs';
 import { siteNoise, clinicalCurves, curveFor, observe } from '../wave-characteristics/sim.mjs';
+import { splitSites } from '../wave-characteristics/split.mjs';
 
 const SPAN = join(import.meta.dirname, '..', 'loess-span'), SEED = 20261222, PM = 'Pepper mild mottle virus';
 export const SETS = ['C1', 'C2', 'C3'], CORE = 1.5, GREY = 1.2, CUT = 42;
@@ -18,8 +19,7 @@ export function load() {
   const long = (s) => s.x.length >= 60 && s.x.at(-1) - s.x[0] >= 365;
   const all = snap.series.filter((s) => s.kind === 'site' && VIRUS[s.organism] && long(s));
   // The halves of ../wave-characteristics/run.mjs; the tuning half is split again into data (seen by the agents) and gate (not seen).
-  const r = rng(SEED), ids = [...new Set(all.map((s) => s.id))].sort();
-  for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+  const ids = splitSites();
   const part = new Map(ids.map((id, i) => [id, i >= ids.length >> 1 ? 'test' : i % 2 ? 'gate' : 'data']));
   const one = new Map(); // one SARS-CoV-2 series per site: the longest
   for (const s of all) if (VIRUS[s.organism] === 'SARS-CoV-2' && !(one.get(s.id)?.x.length >= s.x.length)) one.set(s.id, s);
@@ -44,7 +44,7 @@ function local({ w, base }, lag, r, own) {
 // All series of one part and set. -> [{ set, region, site, x, y, lag, truth, grey, peers }], peers: indexes of up to 8 other
 // sites of the region that overlap by at least 180 days.
 export function world(D, part, set, rep, salt, own = 0) {
-  const mine = D.sites.filter((s) => D.part.get(s.id) === part), out = [];
+  const mine = D.sites.filter((s) => (D.part.get(s.id) ?? 'test') === part), out = [];
   Object.entries(Object.groupBy(mine, (s) => s.province)).sort().forEach(([prov, list], g) => {
     const r = rng(salt + 1e4 * rep + 100 * g + SETS.indexOf(set)), from = out.length;
     const src = set === 'C3' ? list.map((s) => D.pm.get(s.id)).filter(Boolean) : list;

@@ -12,9 +12,12 @@ import { quantile, median, rng, gauss } from '../loess-span/lib.mjs';
 import { parseRvd, RVD_FILES, VIRUS, pairs as clinicalPairs, mad, seasonDays } from '../loess-span/peaks.mjs';
 import { METHODS, waves, compare, covered, daily, offset, remlFit, draw } from './lib.mjs';
 import { simulate, siteNoise, clinicalCurves } from './sim.mjs';
+import { splitSites } from './split.mjs';
 
 const HERE = import.meta.dirname, SPAN_DIR = join(HERE, '..', 'loess-span');
 const PUB = join(HERE, '..', '..', 'public', 'analysis');
+// The LOESS setting published first. Kept unless the tuning sites favour another one beyond chance (PLAN.md, deviation 10).
+const INCUMBENT = { m: 'logwin', v: 196, k: 0.003, P: 2 };
 const SEED = 20261222, SETS = ['S1', 'S2', 'S3'], FOLDS = [1.5, 2, 3], KAPPAS = [0.003, 0.01, 0.03, 0.1], CUT = 42;
 const ALT_CUTS = [28, 84], TUNE_REPS = 3, TEST_REPS = 10, BOOT = 2000, PM = 'Pepper mild mottle virus';
 const ENTRY = {
@@ -35,8 +38,7 @@ function load() {
   const long = (s) => s.x.length >= 60 && s.x.at(-1) - s.x[0] >= 365;
   const sites = snap.series.filter((s) => s.kind === 'site' && VIRUS[s.organism] && long(s));
   // Random halves by site, so all series of a site fall in the same half.
-  const r = rng(SEED), ids = [...new Set(sites.map((s) => s.id))].sort();
-  for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+  const ids = splitSites();
   const tune = new Set(ids.slice(0, ids.length >> 1));
   return { file, snap, curves, peaks, pm, sites, tune };
 }
@@ -147,7 +149,7 @@ function largest(W, [a, b], ok) {
 
 // Observed series: repeatability without a known truth.
 function observed(s, chosen) {
-  const out = { id: s.id, kind: s.kind, virus: VIRUS[s.organism] || 'PMMoV', province: s.province, season: {}, length: s.x.at(-1) - s.x[0], half: {}, thin: null, year: null, waves: {} };
+  const out = { id: s.id, kind: s.kind, virus: VIRUS[s.organism] || 'PMMoV', province: s.province, season: {}, length: s.x.at(-1) - s.x[0], half: {}, thin: null, year: null, waves: {}, top: {} };
   const A = s.x.map((_, i) => i).filter((i) => i % 2 === 0), B = s.x.map((_, i) => i).filter((i) => i % 2);
   const pick = (k) => [k.map((i) => s.x[i]), k.map((i) => s.y[i])];
   const [ax, ay] = pick(A), [bx, by] = pick(B), ca = covered(ax), cb = covered(bx), full = covered(s.x);
@@ -160,6 +162,7 @@ function observed(s, chosen) {
     const WA = w(ax, ay), WB = w(bx, by);
     out.half[c.id] = brief(compare(WA, WB, (d) => ca(d) && cb(d), CUT));
     if (SEASONAL.has(out.virus) && s.kind === 'site') out.season[c.id] = SEASONS.map((q) => [W, WA, WB].map((v) => largest(v, q, (d) => ca(d) && cb(d))));
+    if (SEASONAL.has(out.virus) && s.kind === 'site') out.top[c.id] = SEASONS.map((q) => largest(W, q, full)?.[0] ?? null);
     if (dense) out.thin[c.id] = brief(compare(W, w(wx, wy), (d) => full(d) && cw(d), CUT));
     if (long) out.year[c.id] = brief(compare(W, w(yx, yy), (d) => full(d) && cy(d), CUT));
     out.waves[c.id] = W.filter((v) => full(v.peak)).map((v) => [v.peak, v.on50, v.mid, v.dur].map(r2));
@@ -237,6 +240,23 @@ function reliability(site, id) {
   }))]));
 }
 
+// Is a site early or late again in another season? Peak dates relative to the median of the same virus, season and province
+// (at least 5 sites; limited to 42 d), then the correlation of one site's values between seasons. A factor that belongs to the
+// site can explain only this lasting part, so the sites needed follow from it. Interval by bootstrap over sites.
+function repeatability(site, id) {
+  const pts = site.flatMap((o) => (o.top[id] || []).map((d, q) => ({ site: o.id, virus: o.virus, q, g: `${o.virus}|${q}|${o.province}`, d })).filter((p) => p.d != null));
+  const rows = Object.values(Object.groupBy(pts, (p) => p.g)).filter((v) => v.length >= 5).flatMap((v) => { const m = median(v.map((p) => p.d)); return v.map((p) => ({ ...p, e: Math.max(-42, Math.min(42, p.d - m)) })); });
+  const corr = (groups) => {
+    let xy = 0, xx = 0, n = 0;
+    for (const v of groups) for (let i = 0; i < v.length; i++) for (let j = i + 1; j < v.length; j++) if (v[i].virus === v[j].virus && v[i].q !== v[j].q) { xy += v[i].e * v[j].e; xx += (v[i].e ** 2 + v[j].e ** 2) / 2; n++; }
+    return { r: xy / xx, n };
+  };
+  const sites = Object.values(Object.groupBy(rows, (p) => p.site)), r = rng(SEED + 15), e = corr(sites);
+  const c = ci(Array.from({ length: BOOT }, () => corr(sites.map(() => sites[Math.floor(r() * sites.length)])).r).filter(Number.isFinite));
+  const need = (seasons) => [e.r, c[1], c[0]].map((v) => (v > 0 ? sitesNeeded((seasons * v) / (1 + (seasons - 1) * v)) : null)); // estimate, then fewest and most
+  return { r: r2(e.r), ci: c, pairs: e.n, sites: sites.length, values: rows.length, one: need(1), three: need(3) };
+}
+
 // Observed series: rank correlation of the duration, onset and peak of a season's highest wave (centred on virus and season)
 // with the length of the site's record, which should be near 0; interval by bootstrap over sites.
 function lengthEffect(site, id) {
@@ -272,6 +292,21 @@ async function main() {
     picks[m] = mine.reduce((a, b) => (b.score < a.score ? b : a));
     curves[m] = METHODS[m].grid.map((v) => { const b = mine.filter((c) => c.v === v).reduce((a, c) => (c.score < a.score ? c : a)); return { v, score: r2(b.score), k: b.k, P: b.P }; });
   }
+  // Tie rule: lowest-error LOESS setting against the published one, ratio of tuning errors, bootstrap over tuning sites.
+  const lowest = Object.keys(METHODS).filter((m) => METHODS[m].loess).map((m) => picks[m]).reduce((a, b) => (b.score < a.score ? b : a));
+  const inc = all.find((c) => c.m === INCUMBENT.m && c.v === INCUMBENT.v && c.k === INCUMBENT.k), at = (c) => CONFIGS.findIndex((q) => key(q) === key(c));
+  const cellOf = (c, P) => Object.values(Object.groupBy(tuneI, (i) => D.sites[i].id)).map((idx) => SETS.map((set) => { let a = 0, n = 0; for (const i of idx) { const q = S1[i][set]?.[at(c)][FOLDS.indexOf(P)]; if (q) { a += q[0]; n += q[1]; } } return [a, n]; }));
+  const ca = cellOf(inc, INCUMBENT.P), cb = cellOf(lowest, lowest.P), rq = rng(SEED + 5);
+  const over = (cells, k) => mean(SETS.map((_, q) => { let a = 0, n = 0; for (const h of k) { a += cells[h][q][0]; n += cells[h][q][1]; } return a / n; })), whole = ca.map((_, h) => h);
+  const tie = { m: lowest.m, label: METHODS[lowest.m].label, setting: lowest.v, est: over(ca, whole) / over(cb, whole), raw: (Array.from({ length: BOOT }, () => { const k = ca.map(() => Math.floor(rq() * ca.length)); return over(ca, k) / over(cb, k); })) };
+  tie.kept = quantile(tie.raw, 0.025) <= 1; // before rounding
+  tie.ci = [quantile(tie.raw, 0.025), quantile(tie.raw, 0.975)].map((v) => Math.round(v * 1000) / 1000);
+  delete tie.raw;
+  if (tie.kept) picks[INCUMBENT.m] = { ...INCUMBENT, score: over(ca, whole) };
+  tie.est = Math.round(tie.est * 1000) / 1000;
+  console.log('tie rule', tie);
+  const bestOf = () => (tie.kept ? INCUMBENT.m : lowest.m);
+
   // Best setting per virus (sensitivity: does one setting suit all?).
   const byVirus = Object.fromEntries(Object.values(VIRUS).map((v) => {
     const idx = tuneI.filter((i) => VIRUS[D.sites[i].organism] === v);
@@ -285,7 +320,7 @@ async function main() {
   }));
 
   // The best LOESS setting within each simulation set alone, and the effect of kappa at the chosen setting (tuning half).
-  const bestL = Object.keys(METHODS).filter((m) => METHODS[m].loess).reduce((a, b) => (picks[b].score < picks[a].score ? b : a));
+  const bestL = bestOf();
   const setScore = (j, p, set) => { let c = 0, n = 0; for (const i of tuneI) { const a = S1[i][set]?.[j][p]; if (a) { c += a[0]; n += a[1]; } } return c / n; };
   const bySet = Object.fromEntries(SETS.map((set) => [set, Object.fromEntries([bestL, 'span'].map((m) => {
     let b = { score: Infinity };
@@ -297,7 +332,7 @@ async function main() {
   // Configurations carried forward: each method's best, and the dashboard's defaults (with their own best P).
   const chosen = Object.values(picks).map((c) => ({ ...c, id: c.m }));
   for (const v of [0.1, 0.15, 0.2, 0.3]) chosen.push({ ...all.find((c) => c.m === 'span' && c.v === v), id: `span${v}` });
-  const bestLoess = Object.keys(METHODS).filter((m) => METHODS[m].loess).reduce((a, b) => (picks[b].score < picks[a].score ? b : a));
+  const bestLoess = bestOf();
   // Every window of the best LOESS and every span of the dashboard's, for the table of metrics by setting.
   const main = chosen.length;
   for (const v of METHODS[bestLoess].grid) chosen.push({ ...picks[bestLoess], v, id: `w${v}` });
@@ -385,14 +420,16 @@ async function main() {
     title: ENTRY.title, ranAt: new Date().toISOString(), dataAsOf: D.snap.generatedAt, snapshot: D.file,
     settings: { cut: CUT, folds: FOLDS, kappas: KAPPAS, tuneReps: TUNE_REPS, testReps: TEST_REPS, sets: SETS },
     counts: {
-      series: D.sites.length, sites: new Set(D.sites.map((s) => s.id)).size, tuneSites: D.tune.size, testSites: bySite.length, testSeries: testI.length,
+      series: D.sites.length, sites: new Set(D.sites.map((s) => s.id)).size, tuneSites: new Set(tuneI.map((i) => D.sites[i].id)).size, testSites: bySite.length, testSeries: testI.length,
       simulations: testI.flatMap(rowsOf).length, dense: testI.flatMap(rowsOf).filter((o) => o.weekly).length,
       observedSites: O.filter((o) => o.kind === 'site' && o.virus !== 'PMMoV').length, observedCombined: O.filter((o) => o.kind === 'combined').length,
       virusSites: Object.fromEntries(Object.values(VIRUS).map((v) => [v, new Set(D.sites.filter((s) => VIRUS[s.organism] === v).map((s) => s.id)).size])),
       thinSeries: O.filter((o) => o.kind === 'site' && o.virus !== 'PMMoV' && o.thin).length, yearSeries: O.filter((o) => o.kind === 'site' && o.virus !== 'PMMoV' && o.year).length,
       pmmov: O.filter((o) => o.virus === 'PMMoV').length, clinicalPairs: cp.length, noiseMedian: r2(median(D.sites.map((s) => siteNoise(s).sigma))),
     },
-    bestLoess, curves, byVirus, bySet, kappa, decision, stability, methods: methods.slice(0, main), panel: methods.slice(main),
+    repeat: repeatability(O.filter((o) => o.kind === 'site' && o.virus !== 'PMMoV'), bestLoess),
+    repeatBy: Object.fromEntries(chosen.slice(0, main).filter((c) => METHODS[c.m].log).map((c) => [c.id, repeatability(O.filter((o) => o.kind === 'site' && o.virus !== 'PMMoV'), c.id)])),
+    tie, bestLoess, curves, byVirus, bySet, kappa, decision, stability, methods: methods.slice(0, main), panel: methods.slice(main),
     intervals: { n: cis.length, coverage: r2(cis.filter((c) => c.in).length / cis.length), width: r2(median(cis.map((c) => c.width))) },
   };
   const out = join(PUB, ENTRY.id);

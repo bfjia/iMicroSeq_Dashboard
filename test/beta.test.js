@@ -32,8 +32,8 @@ test('trend: same window, and same values, as the LOESS the analysis recommends'
 });
 
 test('spline check: same values as the REML spline of the analysis', () => {
-  const m = method('reml');
-  for (const { x, y } of CASES) near(splineCheck(x, y), METHODS.reml.fit(x, y, m.setting, m.kappa));
+  // Settings of the reference spline in analysis/wave-characteristics/swarm/confirm.mjs, whose false-wave rate the page reports.
+  for (const { x, y } of CASES) near(splineCheck(x, y), METHODS.reml.fit(x, y, 4, 0.1));
 });
 
 test('wavePeaks: same waves as the analysis, without those near the ends or gaps, and confirmed by the spline', () => {

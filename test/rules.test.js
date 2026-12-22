@@ -43,7 +43,12 @@ test('viral rules', () => {
   assert.equal(viralOrganism(`${SARS2} [NCBITaxon:2697049]`), SARS2);
   assert.equal(viralOrganism('Influenza A virus [NCBITaxon:11320]'), 'Influenza A virus');
   assert.equal(viralValue(SARS2, '1.5'), 1.5);
-  assert.equal(viralValue(SARS2, '2500'), null);
+  const ML = 'copies per mililiter (C/ml)', L = 'copies per liter (C/L) [UO:1]'; // limit by unit, with or without its ontology id
+  assert.equal(viralValue(SARS2, '2500', ML), 2500);
+  assert.equal(viralValue(SARS2, '60000', ML), null);
+  assert.equal(viralValue(SARS2, '60000', L), 60000);
+  assert.equal(viralValue(SARS2, '6e7', L), null);
+  assert.equal(viralValue(SARS2, '6e7', 'copies per gram of solid (C/g)'), 6e7);
   assert.equal(viralValue('Influenza A virus', '2500'), 2500);
   assert.equal(viralValue(SARS2, 'Not Provided'), null);
   assert.equal(viralValue(SARS2, ''), null);

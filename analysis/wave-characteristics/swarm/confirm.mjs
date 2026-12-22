@@ -10,6 +10,7 @@ import { quantile, median, rng, gauss } from '../../loess-span/lib.mjs';
 import { parseRvd, RVD_FILES, VIRUS } from '../../loess-span/peaks.mjs';
 import { METHODS, waves, compare, covered, daily } from '../lib.mjs';
 import { simulate, siteNoise, clinicalCurves, observe } from '../sim.mjs';
+import { splitSites } from '../split.mjs';
 
 const HERE = import.meta.dirname, SPAN = join(HERE, '..', '..', 'loess-span'), PUB = join(HERE, '..', '..', '..', 'public', 'analysis', 'wave-characteristics');
 const SEED = 20261222, NEW = 9e7, REPS = 10, SETS = ['S1', 'S2', 'S3'], PM = 'Pepper mild mottle virus';
@@ -30,8 +31,7 @@ function load() {
   const curves = clinicalCurves(RVD_FILES.flatMap((f) => parseRvd(readFileSync(join(SPAN, 'reference', f), 'utf8'))));
   const pm = new Map(snap.series.filter((s) => s.kind === 'site' && s.organism === PM && s.x.at(-1) - s.x[0] >= 365).map((s) => [s.id, s]));
   const sites = snap.series.filter((s) => s.kind === 'site' && VIRUS[s.organism] && s.x.length >= 60 && s.x.at(-1) - s.x[0] >= 365);
-  const r = rng(SEED), ids = [...new Set(sites.map((s) => s.id))].sort(); // the halves of run.mjs
-  for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+  const ids = splitSites(); // the halves of run.mjs
   const tune = new Set(ids.slice(0, ids.length >> 1));
   return { curves, pm, test: sites.filter((s) => !tune.has(s.id)) };
 }

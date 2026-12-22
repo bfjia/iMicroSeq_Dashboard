@@ -7,6 +7,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { join } from 'node:path';
 import { siteSeries, statSeries } from '../../public/js/viral.js';
+import { BLANK } from '../../public/js/rules.js';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 const VIRAL = join(ROOT, 'public', 'data', 'viral');
@@ -14,6 +15,8 @@ const OUT = join(import.meta.dirname, 'snapshot');
 export const MIN_DATES = 30; // series with fewer dates are left out
 export const MIN_NONZERO = 10; // and so are series that are almost all zeros
 
+// Not a site: records without a site name (averages of a city or province, often a copy of a named site) and a laboratory blank.
+const isSite = (n) => n !== BLANK && !/ultrapure/i.test(n);
 const read = (p) => JSON.parse(readFileSync(p, 'utf8'));
 const day = (iso) => Math.round(Date.parse(iso) / 86400000);
 
@@ -38,7 +41,7 @@ const idx = read(join(VIRAL, 'index.json'));
 const series = [];
 for (const p of idx.p.filter((q) => q.n !== 'Not Applicable')) { // left out of the dashboard menus too
   for (const c of p.c) {
-    for (const s of c.s) {
+    for (const s of c.s.filter((q) => isSite(q.n))) {
       const file = read(join(VIRAL, 'site', `${s.id}.json`));
       for (const l of leaves(file)) {
         const rows = siteSeries(file, l.organism, l.gene, l.unit, false);

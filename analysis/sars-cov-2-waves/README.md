@@ -1,6 +1,6 @@
 # Detection of SARS-CoV-2 waves: is a virus-specific method needed?
 
-Plan, decision rule and deviations: [PLAN.md](PLAN.md). Results page: `/analysis?a=sars-cov-2-waves`. All figures on the page are read from `public/analysis/sars-cov-2-waves/results.json`. This analysis follows [../wave-characteristics/README.md](../wave-characteristics/README.md) and uses the same snapshot (2026-11-15).
+Plan, decision rule and deviations: [PLAN.md](PLAN.md). Results page: `/analysis?a=sars-cov-2-waves`. All figures on the page are read from `public/analysis/sars-cov-2-waves/results.json`. This analysis follows [../wave-characteristics/README.md](../wave-characteristics/README.md) and uses the same snapshot (2026-12-22).
 
 ## Abstract
 
@@ -8,19 +8,21 @@ Plan, decision rule and deviations: [PLAN.md](PLAN.md). Results page: `/analysis
 
 **Objective.** To determine whether SARS-CoV-2 requires its own method, and whether the smoother, the wave definition or data from neighbouring sites matters most.
 
-**Methods.** Regions of sites with known waves were simulated at the observed sampling dates. Automated agents wrote and tuned 61 methods. The 37 that had lower error than a LOESS retuned for SARS-CoV-2 on two sets of tuning sites were scored once at 119 evaluation sites (2,300 simulated series) against five pre-specified criteria.
+**Methods.** Regions of sites with known waves were simulated at the observed sampling dates. Automated agents wrote and tuned 61 methods. The 37 that had lower error than a LOESS retuned for SARS-CoV-2 on two sets of tuning sites were scored at 108 evaluation sites (2,270 simulated series) against five pre-specified criteria.
 
 **Results.**
 
-- **Current method.** Wave timing error 18.7 d (detecting nothing: 21 d); sensitivity 56%, PPV 87%.
-- **Retuned LOESS** (168 d, 1.5-fold). Ratio 1.00 (95% CI 0.97–1.04); more waves found (72%), but 1.14 instead of 0.45 false waves per year in noise.
-- **Single-site methods.** None of 21 reached a 10% reduction (best: 7%, ratio 0.93, 0.90–0.95).
-- **Neighbour methods.** 7 of 16 met all five criteria. The best, a spline fitted to the site and its time-aligned neighbours (`m59`), had an error of 14.9 d (ratio 0.80, 0.77–0.83), sensitivity 71% and PPV 92%.
-- **Shared waves (post hoc).** Waves at observed sites coincided with those of a neighbour (≤21 d) 27 percentage points more often than by chance (95% CI 19–43), against 30 points in simulation. At that degree of sharing, the reduction by `m59` was about 15%; at the lower limit, about 4%.
-- **Observed series.** Split-half error was lower (ratio 0.72, 0.58–0.91). Agreement with clinical peaks was not measurably better (+2 points, −3 to 9, n = 94).
-- **Site timing (post hoc).** `m59` retained 73% of the mean difference between a site and its neighbours in observed series (95% CI 41–120%, n = 58 sites), against 79% in simulation.
+- **Current method.** Wave timing error 18.9 d (detecting nothing: 21 d); sensitivity 57%, PPV 87%.
+- **Retuned LOESS** (168 d, 1.5-fold). Ratio 1.04 (95% CI 1.00–1.08); more waves found (72%), but 1.17 instead of 0.46 false waves per year in noise.
+- **Single-site methods.** None of 21 reached a 10% reduction (best: 5%, ratio 0.95, 0.92–0.98).
+- **Neighbour methods.** 3 of 16 met all five criteria. The best, a spline fitted to the site and its time-aligned neighbours (`m59`), had an error of 14.9 d (ratio 0.79, 0.77–0.82), sensitivity 73% and PPV 93%.
+- **Shared waves (post hoc).** Waves at observed sites coincided with those of a neighbour (≤21 d) 22 percentage points more often than by chance (95% CI 15–39), against 31 points in simulation. At that degree of sharing, the reduction by `m59` was about 7%; at the lower limit, about 1%.
+- **Observed series.** Split-half error was lower (ratio 0.68, 0.53–0.88). Agreement with clinical peaks was not better (0 points, −4 to 6, n = 70).
+- **Site timing (post hoc).** `m59` retained 59% of the mean difference between a site and its neighbours in observed series (95% CI 29–96%, n = 49 sites), against 69% in simulation.
 
-**Conclusions.** A specific approach for SARS-CoV-2 is supported, provisionally: information from neighbouring sites helps, whereas a different smoother or wave definition does not. The dashboard was not changed.
+**Conclusions.** A specific method for SARS-CoV-2 is not supported at present. Information from neighbouring sites helped more than a different smoother or wave definition, but at the observed degree of sharing the gain fell short of the required 10%. The 196-day LOESS remains recommended. The dashboard was not changed.
+
+**Correction (2026-12-22).** The first version, on the snapshot of 2026-11-15, counted averages without a site name as sites and neighbours, and used data from which values above 2,000 had been removed whatever their unit. It estimated a gain of about 15% and recommended `m59` provisionally. The figures above are from the rerun on corrected data (PLAN.md, deviation 6; [review](../review-2026-12-22/README.md)).
 
 ## Reproduction
 
@@ -72,16 +74,16 @@ These figures were reported by the agents that ran the scripts in `swarm/checks/
 ## Limitations
 
 - Lower error was shown in simulation only; clinical peaks did not confirm it.
-- The safety filter of the language model stopped 22 of 103 agents: 14 methods (08, 11, 20, 26, 39, 41, 42, 56, 57, 60, 61, 64, 72, 73), four checks (79, 86, 92, 95) and all four reviews of the bench (96–99), including the review for information leaking between simulated sites. These remain untested.
+- The safety filter of the language model stopped 22 of 103 agents: 14 methods (08, 11, 20, 26, 39, 41, 42, 56, 57, 60, 61, 64, 72, 73), four checks (79, 86, 92, 95) and all four reviews of the bench (96–99), including the review for information leaking between simulated sites. The later [review](../review-2026-12-22/README.md) found no leakage; the others remain untested.
 - The shared-waves and site-timing checks were designed after the main results had been seen.
-- The snapshot does not include the start of the 2026-27 winter.
+- Waves of the 2026-27 winter were too recent to be dated.
 - Heights of the `m59` trend partly follow the neighbours and should not be used.
 
 ## Recommendations
 
-1. SARS-CoV-2 waves should be dated with the aligned spline (`m59`, ≥1.75-fold), provisionally, with the 196-day LOESS reported beside it.
-2. The 196-day LOESS remains recommended for influenza and RSV, for sites without neighbours, and for wave heights.
-3. Site timing should be averaged over several waves. An association with socioeconomic factors should be accepted only if it is present under both methods.
-4. The result should be repeated on newer data before the dashboard is changed.
+1. SARS-CoV-2 waves should be dated with the 196-day LOESS, as those of influenza and RSV.
+2. The aligned spline (`m59`, ≥1.75-fold) can be reported as a sensitivity analysis, for dates only.
+3. Site timing should be averaged over several waves. An association with socioeconomic factors should be accepted only if it is present with the 196-day LOESS.
+4. No change to the dashboard is recommended.
 
 References are listed on the results page.
