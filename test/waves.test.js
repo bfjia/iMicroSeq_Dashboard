@@ -92,7 +92,7 @@ test('worked examples: the graphs mark the same waves as the analysis code found
 test('glossary: first use of each term only, text unchanged, every term used in a write-up', () => {
   const parts = splitTerms('A LOESS span; the span of LOESS.');
   assert.deepEqual(parts.map((p) => p.text ?? p), ['A ', 'LOESS', ' ', 'span', '; the span of LOESS.']);
-  const src = ['analysis-wave-characteristics.js', 'analysis-wave-examples.js', 'analysis-loess-span.js'].map((f) => readFileSync(join(import.meta.dirname, '..', 'public', 'js', f), 'utf8')).join('');
+  const src = ['analysis-wave-characteristics.js', 'analysis-wave-examples.js', 'analysis-loess-span.js', 'analysis-sars-cov-2-waves.js'].map((f) => readFileSync(join(import.meta.dirname, '..', 'public', 'js', f), 'utf8')).join('');
   for (const [label, re, def] of TERMS) {
     assert.ok(re.test(src), `${label}: not used`);
     assert.ok(def.length < 330 && /\.$/.test(def), label);

@@ -25,10 +25,10 @@ export const REFERENCES = [
 ];
 
 // ─── Pure helpers (exported for tests) ───────────────────────────────────────
-const num = (v, d = 1) => (v == null || !Number.isFinite(v) ? '–' : v.toFixed(d).replace('-', '−'));
+export const num = (v, d = 1) => (v == null || !Number.isFinite(v) ? '–' : v.toFixed(d).replace('-', '−'));
 export const signedNum = (v, d = 1) => (v > 0 ? `+${num(v, d)}` : num(v, d));
 export const range = (c, d = 2) => `${num(c[0], d)} to ${num(c[1], d)}`;
-const pct = (v) => (v == null ? '–' : `${Math.round(v * 100)}%`);
+export const pct = (v) => (v == null ? '–' : `${Math.round(v * 100)}%`);
 export const settingText = (m) => (m.unit === 'span' ? `span ${m.setting}` : m.unit === 'd' ? `${m.setting} d` : `${m.unit} = ${num(m.setting, 2).replace(/\.?0+$/, '')}`);
 export const byId = (R, id) => R.methods.find((m) => m.id === id);
 // The method's own row, then the dashboard's spans, each group by primary outcome.
@@ -86,16 +86,16 @@ function shiftSpec(rows, labelLimit) {
 }
 
 // ─── Page ────────────────────────────────────────────────────────────────────
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const section = (id, title, sub, body) => `<section class="panel panel-wide analysis-section" id="${id}">
+export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+export const section = (id, title, sub, body) => `<section class="panel panel-wide analysis-section" id="${id}">
   <header class="panel-header"><h2>${title}</h2></header>${sub ? `<p class="panel-subtitle">${sub}</p>` : ''}${body}</section>`;
 const TEXT = new Set(['name', 'setting', 'measure']);
-function table(columns, rows) {
+export function table(columns, rows) {
   const cls = (c) => (TEXT.has(c.key) ? '' : ' class="num"');
   return `<div class="analysis-table-wrap"><table class="analysis-table"><thead><tr>${columns.map((c) => `<th${cls(c)}>${esc(c.label)}</th>`).join('')}</tr></thead>
     <tbody>${rows.map((r) => `<tr${r.cls ? ` class="${r.cls}"` : ''}>${columns.map((c) => `<td${cls(c)}>${esc(r[c.key] ?? '–')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
-const text = (...p) => `<div class="analysis-text">${p.map((t) => `<p>${t}</p>`).join('')}</div>`;
+export const text = (...p) => `<div class="analysis-text">${p.map((t) => `<p>${t}</p>`).join('')}</div>`;
 const pm = (f, d = 1) => `${signedNum(f.bias, d)} ± ${num(f.sd, d)}`;
 
 const METHOD_COLS = [
@@ -230,7 +230,7 @@ function markup(R, W, E, entry) {
     ${table(METHOD_COLS, ranked(R).map(methodRow(R)))}
     ${text(
     `<strong>Other LOESS settings.</strong> Degree 1 with a ${one.setting}-day window performed similarly to degree 2 with ${best.setting} d (ratio ${num(one.vsBestLoess.est, 2)}, 95% CI ${range(one.vsBestLoess.ci)}). The constant <em>c</em> had little influence (tuning error ${num(Math.min(...R.kappa.map((k) => k.score)), 2)}–${num(Math.max(...R.kappa.map((k) => k.score)), 2)} d).`,
-    `<strong>By virus.</strong> Seasonal viruses, with one well-separated wave per year, were recovered better than SARS-CoV-2, whose waves overlap. With the recommended setting, sensitivity was ${['Influenza A', 'Influenza B', 'RSV'].map((v) => `${pct(best.viruses[v].sens)} for ${v.replace('Inf', 'inf')}`).join(', ')} and ${pct(best.viruses['SARS-CoV-2'].sens)} for SARS-CoV-2.`,
+    `<strong>By virus.</strong> Seasonal viruses, with one well-separated wave per year, were recovered better than SARS-CoV-2, whose waves overlap. With the recommended setting, sensitivity was ${['Influenza A', 'Influenza B', 'RSV'].map((v) => `${pct(best.viruses[v].sens)} for ${v.replace('Inf', 'inf')}`).join(', ')} and ${pct(best.viruses['SARS-CoV-2'].sens)} for SARS-CoV-2. A <a href="?a=sars-cov-2-waves">separate analysis</a> examined whether SARS-CoV-2 needs its own method.`,
     `<strong>Dependence on the cut-off.</strong> The advantage over span 0.2 persisted when the matching cut-off was 28 d (ratio ${num(best.altCuts[28].vsDefault, 2)}) or 84 d (${num(best.altCuts[84].vsDefault, 2)}). Splines and spline-based models also ranked highest in a previous comparison of 13 smoothers on wastewater data [4].`)}
     <div id="wc-method-csv"></div>`)}
   ${detectSection(E, best)}
