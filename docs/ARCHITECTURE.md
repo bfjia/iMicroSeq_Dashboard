@@ -164,8 +164,10 @@ ask.js: words -> stored values (live), chips, SQON (api.js helpers), count, port
 | `public/compare.html`, `public/js/compare.js` | Compare sites page |
 | `public/analysis.html`, `public/js/analysis.js` | Analyses page (hidden): list of analyses, loads the chosen one's page part |
 | `public/js/analysis-loess-span.js` | LOESS span analysis: draws `public/analysis/loess-span/results.json` and `public/analysis/loess-span/peaks.json` |
+| `public/js/analysis-wave-characteristics.js` | Wave characteristics analysis: draws `public/analysis/wave-characteristics/results.json` and `public/analysis/wave-characteristics/swarm.json` |
 | `public/analysis/` | Analysis results, committed: `public/analysis/index.json` (the list), one folder per analysis |
 | `analysis/loess-span/` | LOESS span analysis: plan, snapshot and run scripts, frozen data, clinical peaks check (`analysis/loess-span/peaks.mjs`, `analysis/loess-span/reference/clinical-peaks.json`), README (run by hand) |
+| `analysis/wave-characteristics/` | Wave characteristics analysis: which smoother recovers wave onset, peak and duration, and comparably between sites (plan, `analysis/wave-characteristics/run.mjs`, README; run by hand, uses the LOESS span snapshot) |
 | `public/js/ask.js` | Find samples (home page): question -> portal filters |
 | `public/js/viral.js` | Viral loads panel (styles are in `public/styles.css`) |
 | `public/js/config.js` | Every setting a maintainer changes |
@@ -239,6 +241,7 @@ The chunk size is a trade-off, measured cold in Nov 2026: 15 blocks took ~130 ms
 | `test/rules.test.js` | `trimBrackets`, null terms, coordinates, viral rules, stats merging, date keys, `slug` |
 | `test/viral.test.js` | LOESS against the old implementation, series and stats merging, record parsing, PMMoV ratio, build output tree and ids, chart spec, Compare sites link |
 | `test/compare.test.js` | Compare sites: site labels, unit choice, scaling to the peak, chart spec |
+| `test/waves.test.js` | Wave characteristics analysis: smoothers on known waves, wave detection, matching, coverage rule, page helpers |
 | `test/analysis.test.js` | Analyses: the span analysis' LOESS matches the dashboard's, its fallbacks, folds and one-SE rule; page helpers (zones, length bins, series names, sentences); every listed analysis has its page part and results |
 | `test/ask.test.js` | Find samples: same values query in page and Worker, schema, prompt, request checks, Claude and Turnstile calls (fake fetch), matching, chips, SQON, IDs, suggestions, download request and parameters |
 | `test/api.test.js` | Proxy and direct requests: who is asked, when, whose answer is used, the timeout; footer source text |
