@@ -5,6 +5,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { METHODS, waves, match, compare, covered, daily, whittaker } from '../analysis/wave-characteristics/lib.mjs';
 import { floorShare } from '../analysis/wave-characteristics/sim.mjs';
+import { TERMS, splitTerms } from '../public/js/glossary.js';
+import { fitText, fitResult, detectText, compareText, spread, shown, seriesRows, peakTable, changeTable } from '../public/js/analysis-wave-examples.js';
+import { wavePeaks } from '../public/js/waves.js';
 import { ranked, byId, decisionText, settingText, signedNum, swarmCounts, CANDIDATES, REFERENCES } from '../public/js/analysis-wave-characteristics.js';
 
 const R = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'public', 'analysis', 'wave-characteristics', 'results.json'), 'utf8'));
@@ -72,4 +75,27 @@ test('screened methods: counts add up and every kept method has a name', () => {
   const W = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'public', 'analysis', 'wave-characteristics', 'swarm.json'), 'utf8')), n = swarmCounts(W);
   assert.equal(n.poor + n.rest + n.kept, n.tested);
   assert.ok(W.methods.every((m) => CANDIDATES[m.id]));
+});
+
+test('worked examples: the graphs mark the same waves as the analysis code found, and the text is complete', () => {
+  const E = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'public', 'analysis', 'wave-characteristics', 'examples.json'), 'utf8')), best = byId(R, R.bestLoess);
+  assert.deepEqual([E.window, E.snapshot], [best.setting, R.snapshot]);
+  assert.deepEqual(wavePeaks(seriesRows(E.sars), E.window).map((w) => w.date), E.sars.waves.window.map((w) => w.peak));
+  for (const s of E.series) {
+    const all = wavePeaks(seriesRows(s), E.window).map((w) => w.date);
+    for (const r of E.seasons.filter((q) => q.id === s.id)) assert.deepEqual(all.filter((d) => d >= r.from && d <= r.to), r.window.full.map((w) => w.peak));
+  }
+  assert.ok(shown(E) && spread(E, '2023-24').days > 0);
+  for (const s of [fitText(E), fitResult(E), changeTable(E), detectText(E, best), compareText(E, best), peakTable(E)]) assert.doesNotMatch(s, /NaN|undefined|null|Invalid/);
+});
+
+test('glossary: first use of each term only, text unchanged, every term used in a write-up', () => {
+  const parts = splitTerms('A LOESS span; the span of LOESS.');
+  assert.deepEqual(parts.map((p) => p.text ?? p), ['A ', 'LOESS', ' ', 'span', '; the span of LOESS.']);
+  const src = ['analysis-wave-characteristics.js', 'analysis-wave-examples.js', 'analysis-loess-span.js'].map((f) => readFileSync(join(import.meta.dirname, '..', 'public', 'js', f), 'utf8')).join('');
+  for (const [label, re, def] of TERMS) {
+    assert.ok(re.test(src), `${label}: not used`);
+    assert.ok(def.length < 330 && /\.$/.test(def), label);
+  }
+  assert.equal(new Set(TERMS.map((x) => x[0])).size, TERMS.length);
 });

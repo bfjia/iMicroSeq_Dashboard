@@ -28,6 +28,7 @@ Plan and deviations: [PLAN.md](PLAN.md). Results page: `/analysis`. All figures 
 ```bash
 node analysis/wave-characteristics/run.mjs           # about 2 minutes; newest loess-span snapshot
 node analysis/wave-characteristics/run.mjs --reuse   # keep the tuning stage (raw/), about 20 s
+node analysis/wave-characteristics/examples.mjs      # seconds; worked examples on the page (after run.mjs)
 node analysis/wave-characteristics/swarm/confirm.mjs # about 9 minutes; further methods and robustness checks
 ```
 
@@ -41,6 +42,7 @@ Random numbers are seeded, so results repeat exactly. After a rerun, update the 
 | [lib.mjs](lib.mjs) | Smoothers, wave detection, matching (tests: [test/waves.test.js](../../test/waves.test.js)) |
 | [sim.mjs](sim.mjs) | Simulated series |
 | [run.mjs](run.mjs) | Full run and statistics |
+| [examples.mjs](examples.mjs) | Worked examples: real influenza A and SARS-CoV-2 series, with the waves found under span 0.2 and the fixed window, on full and 12-month records |
 | [swarm/confirm.mjs](swarm/confirm.mjs) | Confirmation of the screened methods on new series, and robustness checks |
 | [swarm/cull.json](swarm/cull.json) | Scores of all 71 methods and four references on the tuning (`data`) and screening (`gate`) sets |
 | `swarm/survivors/` | The 20 methods that passed screening, as written by the agents |
