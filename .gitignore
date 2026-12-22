@@ -158,3 +158,7 @@ public/data/backup.json.tmp
 # Python bytecode
 __pycache__/
 *.pyc
+
+# SARS-CoV-2 waves analysis: simulated series written by swarm/make.mjs
+analysis/sars-cov-2-waves/swarm/data.json
+analysis/sars-cov-2-waves/swarm/gate.json

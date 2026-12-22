@@ -1,5 +1,5 @@
 // Analyses page (analysis.html, /analysis; linked from no page, like /beta): the list of analyses and the one chosen
-// (?a=<id>, default the first). Each analysis is run by hand on a frozen copy of the data (analysis/<id>/ in the repo),
+// (?a=<id>, default the first; the address always names the one shown, so it can be copied). Each analysis is run by hand on a frozen copy of the data (analysis/<id>/ in the repo),
 // which writes public/analysis/<id>/results.json and its entry in public/analysis/index.json:
 // [{ id, title, summary, dataAsOf, ranAt }]. Its page part is js/analysis-<id>.js, exporting render(rootEl, results, entry).
 // Browser globals are only touched inside functions and in the last line, so the pure helpers import fine in Node.
@@ -44,7 +44,8 @@ function analyses(navEl, rootEl) {
       return;
     }
     cards(navEl, list, entry);
-    setParams({ a: entry.id === list[0].id ? null : entry.id });
+    setParams({ a: entry.id });
+    document.title = `${entry.title} – iMicroSeq`;
     const [mod, results] = await Promise.all([
       import(`./analysis-${entry.id}.js`),
       getJSON(`analysis/${entry.id}/results.json?v=${encodeURIComponent(entry.ranAt)}`),
