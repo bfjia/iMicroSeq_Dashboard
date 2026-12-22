@@ -174,6 +174,7 @@ ask.js: words -> stored values (live), chips, SQON (api.js helpers), count, port
 | `analysis/loess-span/` | LOESS span analysis: plan, snapshot and run scripts, frozen data, clinical peaks check (`analysis/loess-span/peaks.mjs`, `analysis/loess-span/reference/clinical-peaks.json`), README (run by hand) |
 | `analysis/wave-characteristics/` | Wave characteristics analysis: which smoother recovers wave onset, peak and duration, and comparably between sites (plan, `analysis/wave-characteristics/run.mjs`, README; run by hand, uses the LOESS span snapshot) |
 | `analysis/sars-cov-2-waves/` | SARS-CoV-2 waves analysis: does the virus need its own method (plan, `analysis/sars-cov-2-waves/confirm.mjs`, README; run by hand, uses the LOESS span snapshot) |
+| `analysis/review-2026-12-22/` | Independent review of the three analyses on data of 2026-12-22: findings (`analysis/review-2026-12-22/README.md`), check scripts, reruns and its own snapshots (run by hand; no page) |
 | `public/js/ask.js` | Find samples (home page): question -> portal filters |
 | `public/js/viral.js` | Viral loads panel (styles are in `public/styles.css`) |
 | `public/js/config.js` | Every setting a maintainer changes |

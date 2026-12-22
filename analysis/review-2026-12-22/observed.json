@@ -1,0 +1,634 @@
+{
+ "cap": {
+  "sites": 246,
+  "any": 73,
+  "over5pc": 38,
+  "over25pc": 31,
+  "unusableAfterCap": 8,
+  "valuesDropped": 0.18,
+  "nearPeaks": 0.2,
+  "elsewhere": 0.17,
+  "unit": {
+   "copies per mililiter (C/ml)": {
+    "sites": 209,
+    "any": 38,
+    "over5pc": 3,
+    "valuesDropped": 0
+   },
+   "count": {
+    "sites": 1,
+    "any": 0,
+    "over5pc": 0,
+    "valuesDropped": 0
+   },
+   "copies per liter (C/L)": {
+    "sites": 31,
+    "any": 30,
+    "over5pc": 30,
+    "valuesDropped": 0.68
+   },
+   "copies per gram of solid (C/g)": {
+    "sites": 5,
+    "any": 5,
+    "over5pc": 5,
+    "valuesDropped": 0.21
+   }
+  },
+  "province": {
+   "Alberta": {
+    "sites": 31,
+    "any": 12,
+    "over5pc": 3,
+    "valuesDropped": 0.01
+   },
+   "British Columbia": {
+    "sites": 8,
+    "any": 0,
+    "over5pc": 0,
+    "valuesDropped": 0
+   },
+   "Manitoba": {
+    "sites": 6,
+    "any": 0,
+    "over5pc": 0,
+    "valuesDropped": 0
+   },
+   "New Brunswick": {
+    "sites": 12,
+    "any": 0,
+    "over5pc": 0,
+    "valuesDropped": 0
+   },
+   "Newfoundland and Labrador": {
+    "sites": 2,
+    "any": 0,
+    "over5pc": 0,
+    "valuesDropped": 0
+   },
+   "Nova Scotia": {
+    "sites": 13,
+    "any": 0,
+    "over5pc": 0,
+    "valuesDropped": 0
+   },
+   "Ontario": {
+    "sites": 141,
+    "any": 61,
+    "over5pc": 35,
+    "valuesDropped": 0.2
+   },
+   "Prince Edward Island": {
+    "sites": 6,
+    "any": 0,
+    "over5pc": 0,
+    "valuesDropped": 0
+   },
+   "Quebec": {
+    "sites": 4,
+    "any": 0,
+    "over5pc": 0,
+    "valuesDropped": 0
+   },
+   "Saskatchewan": {
+    "sites": 19,
+    "any": 0,
+    "over5pc": 0,
+    "valuesDropped": 0
+   },
+   "Yukon": {
+    "sites": 4,
+    "any": 0,
+    "over5pc": 0,
+    "valuesDropped": 0
+   }
+  },
+  "wavesAnyDropped": {
+   "series": 65,
+   "wavesFull": 111,
+   "wavesCapped": 94,
+   "matched": 74,
+   "lostShare": 0.33,
+   "extra": 20,
+   "medianShift": 0,
+   "medianAbs": 0,
+   "over14": 0.01
+  },
+  "wavesOver5pc": {
+   "series": 30,
+   "wavesFull": 44,
+   "wavesCapped": 27,
+   "matched": 12,
+   "lostShare": 0.73,
+   "extra": 15,
+   "medianShift": 0.5,
+   "medianAbs": 1,
+   "over14": 0
+  }
+ },
+ "notSites": {
+  "byVirus": {
+   "Influenza A": {
+    "series": 88,
+    "averages": 23,
+    "blankWater": 0,
+    "building": 0
+   },
+   "Influenza B": {
+    "series": 83,
+    "averages": 23,
+    "blankWater": 0,
+    "building": 0
+   },
+   "RSV": {
+    "series": 88,
+    "averages": 23,
+    "blankWater": 0,
+    "building": 0
+   },
+   "SARS-CoV-2": {
+    "series": 238,
+    "averages": 25,
+    "blankWater": 1,
+    "building": 30
+   }
+  },
+  "pairsSharingValues": 54,
+  "copies": 31,
+  "copiesAcrossHalves": 15,
+  "copyList": [
+   "SARS-CoV-2 | edmonton-goldbar | blank-2",
+   "SARS-CoV-2 | st-john-s | blank-10",
+   "SARS-CoV-2 | central-colchester | blank-13",
+   "SARS-CoV-2 | kingston-cataraqui-bay | blank-16",
+   "SARS-CoV-2 | peel-g-e-booth | blank-18",
+   "SARS-CoV-2 | blank-22 | blank-23",
+   "SARS-CoV-2 | whitehorse-marwell | blank-25",
+   "Influenza A | edmonton-goldbar | blank-2",
+   "Influenza A | st-john-s | blank-10",
+   "Influenza A | central-colchester | blank-13",
+   "Influenza A | kingston-cataraqui-bay | blank-16",
+   "Influenza A | peel-g-e-booth | blank-18",
+   "Influenza A | blank-22 | blank-23",
+   "Influenza A | regina | blank-24",
+   "Influenza A | whitehorse-marwell | blank-25",
+   "Influenza B | edmonton-goldbar | blank-2",
+   "Influenza B | st-john-s | blank-10",
+   "Influenza B | central-colchester | blank-13",
+   "Influenza B | kingston-cataraqui-bay | blank-16",
+   "Influenza B | peel-g-e-booth | blank-18",
+   "Influenza B | blank-22 | blank-23",
+   "Influenza B | regina | blank-24",
+   "Influenza B | whitehorse-marwell | blank-25",
+   "RSV | edmonton-goldbar | blank-2",
+   "RSV | st-john-s | blank-10",
+   "RSV | central-colchester | blank-13",
+   "RSV | kingston-cataraqui-bay | blank-16",
+   "RSV | peel-g-e-booth | blank-18",
+   "RSV | blank-22 | blank-23",
+   "RSV | regina | blank-24",
+   "RSV | whitehorse-marwell | blank-25"
+  ]
+ },
+ "twoLabs": {
+  "current Influenza A": {
+   "waves": [
+    3,
+    3
+   ],
+   "matched": 2,
+   "medianAbs": 18.5,
+   "sdOne": 15.4,
+   "list": [
+    [
+     "calgary-bonnybrook",
+     "2024-12-30",
+     "2025-01-06",
+     7
+    ],
+    [
+     "calgary-pine-creek",
+     "2025-01-10",
+     "2025-02-09",
+     30
+    ]
+   ]
+  },
+  "current Influenza B": {
+   "waves": [
+    3,
+    1
+   ],
+   "matched": 1,
+   "medianAbs": 5,
+   "sdOne": 3.54,
+   "list": [
+    [
+     "calgary-bonnybrook",
+     "2026-04-03",
+     "2026-03-29",
+     -5
+    ]
+   ]
+  },
+  "current RSV": {
+   "waves": [
+    4,
+    3
+   ],
+   "matched": 3,
+   "medianAbs": 2,
+   "sdOne": 1.47,
+   "list": [
+    [
+     "calgary-bonnybrook",
+     "2024-12-30",
+     "2025-01-01",
+     2
+    ],
+    [
+     "calgary-pine-creek",
+     "2024-12-26",
+     "2024-12-29",
+     3
+    ],
+    [
+     "calgary-fish-creek",
+     "2024-12-29",
+     "2024-12-29",
+     0
+    ]
+   ]
+  },
+  "current SARS-CoV-2": {
+   "waves": [
+    16,
+    7
+   ],
+   "matched": 7,
+   "medianAbs": 7,
+   "sdOne": 12.68,
+   "list": [
+    [
+     "toronto-ashbridges-bay",
+     "2021-04-12",
+     "2021-04-15",
+     3
+    ],
+    [
+     "toronto-ashbridges-bay",
+     "2022-11-24",
+     "2022-12-25",
+     31
+    ],
+    [
+     "toronto-humber",
+     "2021-04-18",
+     "2021-04-21",
+     3
+    ],
+    [
+     "toronto-humber",
+     "2021-12-31",
+     "2022-01-08",
+     8
+    ],
+    [
+     "toronto-highland-creek",
+     "2022-01-06",
+     "2022-01-13",
+     7
+    ],
+    [
+     "toronto-highland-creek",
+     "2022-11-27",
+     "2022-12-31",
+     34
+    ],
+    [
+     "toronto-north-toronto",
+     "2021-04-09",
+     "2021-04-07",
+     -2
+    ]
+   ]
+  },
+  "aligned SARS-CoV-2": {
+   "waves": [
+    20,
+    18
+   ],
+   "matched": 18,
+   "medianAbs": 2,
+   "sdOne": 2.84,
+   "list": [
+    [
+     "toronto-ashbridges-bay",
+     "2021-04-17",
+     "2021-04-19",
+     2
+    ],
+    [
+     "toronto-ashbridges-bay",
+     "2022-01-13",
+     "2022-01-12",
+     -1
+    ],
+    [
+     "toronto-ashbridges-bay",
+     "2022-04-17",
+     "2022-04-20",
+     3
+    ],
+    [
+     "toronto-ashbridges-bay",
+     "2022-07-18",
+     "2022-07-18",
+     0
+    ],
+    [
+     "toronto-ashbridges-bay",
+     "2022-12-31",
+     "2022-12-28",
+     -3
+    ],
+    [
+     "toronto-humber",
+     "2021-04-10",
+     "2021-04-22",
+     12
+    ],
+    [
+     "toronto-humber",
+     "2022-01-07",
+     "2022-01-09",
+     2
+    ],
+    [
+     "toronto-humber",
+     "2022-04-15",
+     "2022-04-10",
+     -5
+    ],
+    [
+     "toronto-highland-creek",
+     "2021-04-17",
+     "2021-04-17",
+     0
+    ],
+    [
+     "toronto-highland-creek",
+     "2022-01-11",
+     "2022-01-12",
+     1
+    ],
+    [
+     "toronto-highland-creek",
+     "2022-04-17",
+     "2022-04-20",
+     3
+    ],
+    [
+     "toronto-highland-creek",
+     "2022-07-15",
+     "2022-07-18",
+     3
+    ],
+    [
+     "toronto-highland-creek",
+     "2022-12-31",
+     "2023-01-06",
+     6
+    ],
+    [
+     "toronto-north-toronto",
+     "2021-04-15",
+     "2021-04-15",
+     0
+    ],
+    [
+     "toronto-north-toronto",
+     "2022-01-09",
+     "2022-01-08",
+     -1
+    ],
+    [
+     "toronto-north-toronto",
+     "2022-04-15",
+     "2022-04-16",
+     1
+    ],
+    [
+     "toronto-north-toronto",
+     "2022-07-13",
+     "2022-07-14",
+     1
+    ],
+    [
+     "toronto-north-toronto",
+     "2022-12-30",
+     "2022-12-24",
+     -6
+    ]
+   ]
+  },
+  "alignedDisjoint": {
+   "samePlant": {
+    "waves": 19,
+    "matched": 14,
+    "medianAbs": 2,
+    "sdOne": 2.95
+   },
+   "differentPlants": {
+    "matched": 42,
+    "medianAbs": 4,
+    "sdOne": 3.48
+   }
+  }
+ },
+ "trait": {
+  "country": {
+   "sameVirusOtherSeason": {
+    "r": 0.21,
+    "ci": [
+     0.07,
+     0.34
+    ],
+    "pairs": 350,
+    "sites": 65,
+    "values": 421,
+    "p": 0.001998001998001998,
+    "sitesOneSeason": [
+     414,
+     1244,
+     255
+    ],
+    "sitesThreeSeasons": [
+     195,
+     472,
+     142
+    ]
+   },
+   "otherVirusSameSeason": {
+    "r": 0.06,
+    "ci": [
+     -0.05,
+     0.17
+    ],
+    "pairs": 326,
+    "sites": 65,
+    "values": 421,
+    "p": 0.14385614385614387
+   },
+   "otherVirusOtherSeason": {
+    "r": 0.02,
+    "ci": [
+     -0.08,
+     0.11
+    ],
+    "pairs": 681,
+    "sites": 65,
+    "values": 421,
+    "p": 0.3146853146853147
+   }
+  },
+  "province": {
+   "sameVirusOtherSeason": {
+    "r": 0.26,
+    "ci": [
+     0.12,
+     0.39
+    ],
+    "pairs": 211,
+    "sites": 55,
+    "values": 306,
+    "p": 0.000999000999000999,
+    "sitesOneSeason": [
+     334,
+     725,
+     222
+    ],
+    "sitesThreeSeasons": [
+     168,
+     299,
+     131
+    ]
+   },
+   "otherVirusSameSeason": {
+    "r": 0.06,
+    "ci": [
+     -0.07,
+     0.2
+    ],
+    "pairs": 229,
+    "sites": 55,
+    "values": 306,
+    "p": 0.21478521478521478
+   },
+   "otherVirusOtherSeason": {
+    "r": -0.04,
+    "ci": [
+     -0.2,
+     0.11
+    ],
+    "pairs": 406,
+    "sites": 55,
+    "values": 306,
+    "p": 0.6803196803196803
+   }
+  },
+  "sars": {
+   "otherWave": {
+    "r": 0.06,
+    "ci": [
+     -0.07,
+     0.21
+    ],
+    "pairs": 351,
+    "sites": 179,
+    "values": 380
+   }
+  }
+ },
+ "update": {
+  "Influenza A": {
+   "waves": 82,
+   "gone": 0,
+   "moved7": 0,
+   "recent": 0,
+   "recentGone": 0,
+   "recentMedianShift": null,
+   "recentP90": null,
+   "newWaves": 12
+  },
+  "Influenza B": {
+   "waves": 75,
+   "gone": 18,
+   "moved7": 0,
+   "recent": 0,
+   "recentGone": 0,
+   "recentMedianShift": null,
+   "recentP90": null,
+   "newWaves": 8
+  },
+  "RSV": {
+   "waves": 87,
+   "gone": 0,
+   "moved7": 0,
+   "recent": 0,
+   "recentGone": 0,
+   "recentMedianShift": null,
+   "recentP90": null,
+   "newWaves": 6
+  },
+  "SARS-CoV-2": {
+   "waves": 187,
+   "gone": 1,
+   "moved7": 0,
+   "recent": 1,
+   "recentGone": 0,
+   "recentMedianShift": 3,
+   "recentP90": 3,
+   "newWaves": 1
+  }
+ },
+ "heightRule": {
+  "Influenza A": {
+   "series": 65,
+   "maximumAtEnd": 4,
+   "waves": 174,
+   "belowTenPercent": 14
+  },
+  "Influenza B": {
+   "series": 60,
+   "maximumAtEnd": 2,
+   "waves": 109,
+   "belowTenPercent": 39
+  },
+  "RSV": {
+   "series": 65,
+   "maximumAtEnd": 13,
+   "waves": 160,
+   "belowTenPercent": 14
+  },
+  "SARS-CoV-2": {
+   "series": 252,
+   "maximumAtEnd": 62,
+   "waves": 564,
+   "belowTenPercent": 35
+  }
+ },
+ "sharedNoise": {
+  "sars": {
+   "pairs": 838,
+   "median": 0.07,
+   "p75": 0.17,
+   "p90": 0.26
+  },
+  "pmmov": {
+   "pairs": 630,
+   "median": 0.02,
+   "p75": 0.14,
+   "p90": 0.23
+  }
+ }
+}
