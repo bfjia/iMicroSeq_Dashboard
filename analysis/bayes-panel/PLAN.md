@@ -55,4 +55,7 @@ The earlier analyses, the beta graphs and the dashboard are not changed. If the 
 
 ## Deviations from the plan
 
-None at the time of writing.
+- **Start of the agents.** Four agents were started first as a trial of the procedure; their answers were kept. A usage limit then stopped the start of the others for a time. The agents were started in groups, because the program that runs them allows a limited number at once (at most 68 were recorded together).
+- **Number of runs.** 58 of 200 agents made more than the 25 runs allowed by their instructions. The tool refused runs beyond 30; two agents attempted more, and the refused attempts are included in the counts.
+- **Trial of the scoring script.** The script was run once on the answers of four agents to test that it completed. Its results were not read and were replaced.
+- **Tests chosen afterwards (post hoc).** Twice the penalty for missed and false waves; correction of the probabilities and intervals, fitted on half of the sites and tested on the other half; the setups `logwin:140`, `whit:4`, `reml:4` and the REML spline with 1.5-fold and 3-fold waves, scored and checked whether or not an agent recommended them; probability thresholds of 0.2 to 0.8 for all models.

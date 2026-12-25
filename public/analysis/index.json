@@ -1,5 +1,12 @@
 [
   {
+    "id": "bayes-panel",
+    "title": "Bayesian detection of SARS-CoV-2 waves in wastewater: majority and minority findings of 200 AI analysts",
+    "summary": "Bayesian and other methods for finding SARS-CoV-2 waves, compared by 200 automated analysts with different backgrounds, each with part of the data. Majority and minority conclusions were counted and tested on all data.",
+    "dataAsOf": "2026-12-22T14:24:52.856Z",
+    "ranAt": "2026-12-25T17:33:03.697Z"
+  },
+  {
     "id": "wave-panel",
     "title": "Recovery of epidemic wave characteristics: majority and minority findings of 200 AI analysts",
     "summary": "Repeat of the wave characteristics analysis by 200 automated analysts, each with a different background and only part of the data. Majority and minority conclusions were counted and tested on all data.",

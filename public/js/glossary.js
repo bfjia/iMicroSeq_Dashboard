@@ -71,6 +71,12 @@ export const TERMS = [
   ['Random effect', /\brandom effects?\b/i, 'A model term for groups, such as provinces, that lets each group have its own average level.'],
   ['Permutation', /\bpermuted\b/i, 'Shuffled at random among sites. Any association that remains after shuffling is due to chance or to a fault in the method.'],
   ['Censoring model', /\bcensoring model\b/i, 'A model that treats a non-detect as "somewhere below the limit" instead of assigning it a value.'],
+  ['Bayesian method', /\bBayesian\b/, 'A method that starts from what is considered plausible before the data are seen (the prior) and updates it with the data. The result is a range of possible answers with a probability for each, instead of one best answer.'],
+  ['Prior', /\bpriors?\b(?! to)/i, 'In a Bayesian method, the statement of what is plausible before the data are seen: here, for example, how fast viral loads can rise or fall.'],
+  ['Posterior draw', /\bdraws\b/i, 'One possible true curve that is consistent with both the samples and the prior. Many are generated at random. The share of them that contains a wave is the probability of that wave.'],
+  ['Growth rate', /\bgrowth rates?\b/i, 'How fast the viral load rises or falls. During an epidemic wave it usually stays similar for some weeks and then changes.'],
+  ['Calibration', /\bcalibrat(?:ion|ed)\b/i, 'Agreement between stated probabilities and reality. If a method is well calibrated, 70% of the waves to which it gives a probability of 70% are real.'],
+  ['90% interval', /\b90% intervals?\b/, 'A range of dates that should contain the true peak date in 90 of 100 cases.'],
 ];
 
 const HOW = 'Terms with a dotted underline have a short definition: point at the term, tap it, or reach it with the Tab key.';
