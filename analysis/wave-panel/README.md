@@ -26,7 +26,9 @@ Plan and deviations: [PLAN.md](PLAN.md). Results page: `/analysis?a=wave-panel`.
 - **Not supported.** Splines should replace LOESS; LOESS is better than splines; one setup per virus; counting 1.5-fold waves; averages of smoothers; greater repeatability of the dashboard trend; site timing that depends on the smoother.
 - **Data or background.** Agents with the same part of the data agreed more often than others with the same virus (type of smoother: 84% against 79%, P < 0.001). Agents of the same background group did not (P ≥ 0.20 for all questions).
 
-**Conclusions.** The main published conclusions were reproduced. For SARS-CoV-2, the published window probably misses some short waves, which the primary outcome did not show. The published analyses and the dashboard were not changed.
+**Follow-up on short, closely spaced waves** ([SHORT-WAVES.md](SHORT-WAVES.md)). On simulated waves 70–100 d apart, with the shape of the winter 2021–22 wave, the error ratio of the REML spline to the published LOESS was 0.84 (95% CI 0.82–0.86); on ordinary SARS-CoV-2 waves it was 0.97 (0.95–0.99). In replicas of the pooled curve, the LOESS found the winter wave in 29% and the spline in 61%; with that wave removed, both found one in ≤1%. The LOESS therefore missed real waves. LOESS windows of 84–140 d also found more close waves but had 9–47% higher error on ordinary waves. The spline still found only 26% of waves 90 d apart.
+
+**Conclusions.** The main published conclusions were reproduced. The exception is SARS-CoV-2: the published window misses short, closely spaced waves, and a REML spline (minimum log10 λ = 3) is proposed instead. The published analyses and the dashboard were not changed.
 
 ## Reproduction
 
@@ -37,6 +39,7 @@ node analysis/wave-panel/tool.mjs p17 help        # the program the agents used
 node analysis/wave-panel/collect.mjs <folder>     # agents' transcripts to answers.json
 node analysis/wave-panel/evaluate.mjs             # about 3 minutes; results and index entry
 node analysis/wave-panel/evaluate.mjs --reuse     # statistics only, from parts/scores.json
+node analysis/wave-panel/short.mjs                # follow-up on short, close waves; a few minutes at most
 ```
 
 The evaluation repeats exactly. The agents' answers would differ in a new run. After a rerun of the evaluation, update the figures above.
@@ -52,6 +55,7 @@ The evaluation repeats exactly. The agents' answers would differ in a new run. A
 | [collect.mjs](collect.mjs) | Reads the transcripts, checks the rules |
 | [answers.json](answers.json) | All answers, commands outside the rules (none), number of runs |
 | [evaluate.mjs](evaluate.mjs) | Tallies, scores and tests |
+| [SHORT-WAVES.md](SHORT-WAVES.md), [short.mjs](short.mjs) | Follow-up on short, closely spaced waves: plan and run |
 
 ## Limitations
 
