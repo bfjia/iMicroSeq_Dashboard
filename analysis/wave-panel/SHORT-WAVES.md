@@ -37,4 +37,10 @@ Interpretation fixed in advance: if the primary criterion is met, and the error 
 
 ## Deviations from the plan
 
-None recorded yet.
+Recorded on 2026-12-25, after the first run.
+
+1. **Ordinary waves and pure noise for all setups.** The first run showed that shorter LOESS windows also did well on close waves. All setups were therefore also scored on the ordinary SARS-CoV-2 series of the main evaluation and on pure noise. The primary comparison was not changed.
+
+## Result
+
+The criterion was met: error ratio 0.84 (95% CI 0.82–0.86) on close waves and 0.97 (0.95–0.99) on ordinary SARS-CoV-2 waves. The winter wave was found in 29% (LOESS) and 61% (spline) of replicas that contained it, and in at most 1% of replicas that did not. Under the interpretation fixed in advance, the REML spline is proposed for SARS-CoV-2.

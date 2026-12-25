@@ -1,7 +1,9 @@
 // Wave panel analysis, page part (analysis.html?a=wave-panel). Every number comes from
-// public/analysis/wave-panel/results.json, written by analysis/wave-panel/evaluate.mjs (method: README.md there).
+// public/analysis/wave-panel/results.json, written by analysis/wave-panel/evaluate.mjs, and short-waves.json, written by
+// short.mjs there (method: README.md).
 // Browser globals are only touched inside functions, so the pure helpers import fine in Node.
 import { PALETTE, SOURCE_URL } from './config.js';
+import { getJSON } from './viral.js';
 import { embed, dataTable } from './charts.js';
 import { define, glossaryList, howTo } from './glossary.js';
 import { num, signedNum, pct, range, esc, section, text } from './analysis-wave-characteristics.js';
@@ -88,6 +90,12 @@ export function shortSetups(R) {
   return R.setups.filter((s) => keep.includes(s) || s.name === REF || s.name === DASH);
 }
 
+// Follow-up: short, closely spaced waves (short-waves.json).
+const SHORT_NAME = { [REF]: 'Published: LOESS, log scale, 196 d', [REML]: 'REML spline, minimum log10 λ 3', [DASH]: 'Dashboard: LOESS, span 0.2', [WHIT]: 'Penalized spline, fixed penalty, log10 λ 4', [STIFF]: 'Penalized spline, fixed penalty, log10 λ 4.5' };
+const shortName = (n) => SHORT_NAME[n] || `LOESS, log scale, ${n.split(':')[1]} d`;
+const SHORT_COLS = [['name', 'Setup'], ['error', 'Error, close waves (d)'], ['ratio', 'Ratio to published LOESS, close waves (95% CI)'], ['ordinary', 'Ratio to published LOESS, ordinary waves (95% CI)'], ['sens', 'Sensitivity, close waves'], ['ppv', 'PPV, close waves'], ['observed', 'Winter wave found, observed series'], ['present', 'Replica with the wave'], ['absent', 'Replica without the wave'], ['noise', 'False waves per year in pure noise']];
+export const shortRows = (W) => W.setups.map((s) => ({ name: shortName(s.name), error: num(s.error), ratio: s.name === REF ? 'reference' : `${num(s.vsRef.est, 2)} (${range(s.vsRef.ci)})`, ordinary: s.name === REF ? 'reference' : `${num(s.ordinary.vsRef.est, 2)} (${range(s.ordinary.vsRef.ci)})`, sens: pct((s.sets.W2.sens + s.sets.W3.sens) / 2), ppv: pct((s.sets.W2.ppv + s.sets.W3.ppv) / 2), observed: pct(s.winter.observed), present: pct(s.winter.present), absent: s.winter.absent < 0.01 ? '<1%' : pct(s.winter.absent), noise: num(s.noise, 2), cls: s.name === REF ? 'analysis-base' : s.name === REML ? 'analysis-pass' : '' }));
+
 // ─── Chart ───────────────────────────────────────────────────────────────────
 function setupSpec(R) {
   const rows = voted(R).map((s) => ({ error: s.error, sens: 100 * s.sens, votes: s.votes, kind: KINDS[s.kind], name: setupText(s.name), ratio: s.vsRef.est }));
@@ -103,11 +111,22 @@ function setupSpec(R) {
   };
 }
 
+const DIST_SHOWN = [REF, REML, 'logwin:112:0.02:2', DASH];
+function distanceSpec(W) {
+  const names = DIST_SHOWN.map(shortName), rows = W.setups.filter((s) => DIST_SHOWN.includes(s.name)).flatMap((s) => Object.entries(s.distance).map(([d, v]) => ({ d: Number(d), sens: 100 * v.sens, name: shortName(s.name) })));
+  return { width: 'container', height: 300, autosize: { type: 'fit', contains: 'padding' }, description: 'Share of true waves found by distance between waves, four setups', data: { values: rows }, mark: { type: 'line', point: { size: 50 }, strokeWidth: 2 }, encoding: { x: { field: 'd', type: 'quantitative', title: 'Mean distance between waves (d)', scale: { domain: [60, 190] } }, y: { field: 'sens', type: 'quantitative', title: 'True waves found (%)', scale: { domain: [0, 100] } }, color: { field: 'name', type: 'nominal', title: null, scale: { domain: names, range: PALETTE.slice(0, 4) }, legend: { orient: 'bottom', labelLimit: 0, columns: 1 } }, tooltip: [{ field: 'name', title: 'Setup' }, { field: 'd', title: 'Distance (d)' }, { field: 'sens', title: 'Waves found (%)', format: '.0f' }] } };
+}
+function pooledSpec(W) {
+  const rows = W.pooled.filter(([d]) => d >= Date.parse('2021-08-01') / 864e5 && d <= Date.parse('2022-08-31') / 864e5).map(([d, v]) => ({ t: d * 864e5, v: Math.exp(v) }));
+  return { width: 'container', height: 300, autosize: { type: 'fit', contains: 'padding' }, description: 'Pooled SARS-CoV-2 viral load, August 2021 to August 2022', data: { values: rows }, mark: { type: 'line', color: PALETTE[0], strokeWidth: 2, point: { size: 20 } }, encoding: { x: { field: 't', type: 'temporal', title: null, scale: { type: 'utc' }, axis: { format: '%b %Y', labelOverlap: true } }, y: { field: 'v', type: 'quantitative', title: 'Viral load, multiple of site median', scale: { type: 'log' } }, tooltip: [{ field: 't', type: 'temporal', title: 'Week of', format: '%Y-%m-%d', scale: { type: 'utc' } }, { field: 'v', title: 'Multiple of site median', format: '.1f' }] } };
+}
+
 // ─── Page ────────────────────────────────────────────────────────────────────
 const tile = (l, v, s) => `<article class="hero-card"><div class="hero-label">${l}</div><div class="hero-value">${v}</div><div class="analysis-tile-sub">${s}</div></article>`;
 const list = (tag, items) => `<div class="analysis-text"><${tag}>${items.map((t) => `<li>${t}</li>`).join('')}</${tag}></div>`;
 
-export function markup(R, entry) {
+export function markup(R, W, entry) {
+  const wRef = W.setups.find((s) => s.name === REF), wReml = W.setups.find((s) => s.name === REML), wWhit = W.setups.find((s) => s.name === WHIT), w112 = W.setups.find((s) => s.name === 'logwin:112:0.02:2'), w84 = W.setups.find((s) => s.name === 'logwin:84:0.02:2'), few = (v) => (v < 0.01 ? 'under 1%' : pct(v));
   const N = R.counts, T = R.tests, t = R.tally, date = new Date(R.dataAsOf).toISOString().slice(0, 10), src = `${SOURCE_URL}/blob/main/analysis/wave-panel`;
   const V = voted(R), ref = setup(R, REF), dash = setup(R, DASH), best = V[0], worst = V.at(-1), M = T.merge, S = T.mid.seasonal[REF], rec = T.record;
   const own = R.agents.map((a) => a.ownRef), rest = R.agents.map((a) => a.restRef), span = (a) => `${num(Math.min(...a), 2)} to ${num(Math.max(...a), 2)}`;
@@ -122,8 +141,8 @@ export function markup(R, entry) {
     '<strong>Background.</strong> A previous analysis on this page recommended LOESS with a 196-day window on the log scale for dating epidemic waves in wastewater. One analyst made all choices on all data, so the result could have depended on those choices or on a few series.',
     '<strong>Objective.</strong> To determine whether independent analysts with different backgrounds, each given only part of the data, reach the same conclusions, and whether the arguments of those who disagreed hold on all data.',
     `<strong>Methods.</strong> The series were divided into ${N.parts} parts without overlap. Each part was analysed by four of ${N.finished} artificial intelligence (AI) agents, which had different professional backgrounds and temperaments and were not told the published conclusions. All answers were counted. Every recommended setup was then scored on ${N.tested.toLocaleString('en-CA')} new simulated series with known waves, and minority arguments were tested on all data.`,
-    `<strong>Results.</strong> All ${N.finished} agents judged the dashboard trend unsuitable for dating waves, and all ${V.length} setups they recommended had lower error than it. A penalized spline was recommended by ${pct(t.kind.all.spline / N.finished)} of agents, but ${pct(t.family.all.tie / N.finished)} considered splines and LOESS equivalent. No setup improved on the published LOESS by the required 10% (best: ${pct(1 - best.vsRef.est)}). Three minority arguments were supported. The most important was that strong smoothing erases real waves: the published LOESS found a SARS-CoV-2 wave in winter 2021–22, when the Omicron variant spread, in ${pct(M[REF].winter)} of series, and a lightly constrained REML spline in ${pct(M[REML].winter)}.`,
-    '<strong>Conclusions.</strong> The main published conclusions were reproduced: a trend based on a share of the samples should not be used to date waves, and no alternative to LOESS was clearly better on the primary outcome. For SARS-CoV-2, the published window probably misses some short waves, which the primary outcome did not show. The published analyses and the dashboard were not changed.')}
+    `<strong>Results.</strong> All ${N.finished} agents judged the dashboard trend unsuitable for dating waves, and all ${V.length} setups they recommended had lower error than it. A penalized spline was recommended by ${pct(t.kind.all.spline / N.finished)} of agents, but ${pct(t.family.all.tie / N.finished)} considered splines and LOESS equivalent. No setup improved on the published LOESS by the required 10% (best: ${pct(1 - best.vsRef.est)}). Three minority arguments were supported. The most important was that strong smoothing erases real waves: the published LOESS found a SARS-CoV-2 wave in winter 2021–22, when the Omicron variant spread, in ${pct(M[REF].winter)} of series, and a lightly constrained REML spline in ${pct(M[REML].winter)}. A follow-up with simulated waves of the same shape and spacing confirmed that the LOESS missed real waves: the spline had ${pct(1 - wReml.vsRef.est)} lower error on them (ratio ${estIn(wReml.vsRef)}) and no higher error on ordinary SARS-CoV-2 waves.`,
+    '<strong>Conclusions.</strong> The main published conclusions were reproduced: a trend based on a share of the samples should not be used to date waves, and no alternative to LOESS was clearly better on the primary outcome. The exception is SARS-CoV-2, for which the published window misses short, closely spaced waves and a REML spline is proposed instead. The published analyses and the dashboard were not changed.')}
     <div class="hero-cards analysis-tiles">
       ${tile('Dashboard trend unsuitable', `${t.dashboard.all.no} of ${N.finished}`, 'agents. This was the only unanimous answer.')}
       ${tile('Splines and LOESS equivalent', `${t.family.all.tie} of ${N.finished}`, `agents; ${t.family.all.other} preferred another method and ${t.family.all.loess} preferred LOESS.`)}
@@ -156,8 +175,18 @@ export function markup(R, entry) {
   ${section('wp-minority', 'Minority and losing arguments', 'Arguments against the majority or against the published method, each tested on all data.', `
     ${grid([['a', 'Argument'], ['by', 'Raised by'], ['r', 'Result on all data'], ['v', 'Verdict']], argumentRows(R), ['r'])}
     ${text(
-    `<strong>Missed waves.</strong> The first argument qualifies the published recommendation. In simulated SARS-CoV-2 series, the published LOESS and the REML spline had similar sensitivity (${pct(T.silence[REF].cov)} and ${pct(T.silence[REML].cov)}) and error (${num(T.silence[REF].covError)} and ${num(T.silence[REML].covError)} d). In observed series they differed: the REML spline found ${num(M[REML].perYear, 1)} waves per year and the published LOESS ${num(M[REF].perYear, 1)}. Some of the additional waves may be false. In simulated series with noise measured at the site, the REML spline found more of the true waves (${pct(T.siteNoise[REML].sens)}, against ${pct(T.siteNoise[REF].sens)}), but ${pct(1 - T.siteNoise[REML].ppv)} of its waves were false, against ${pct(1 - T.siteNoise[REF].ppv)}. The simulated waves were probably smoother or further apart than the real waves of that winter.`,
+    `<strong>Missed waves.</strong> The first argument qualifies the published recommendation. In simulated SARS-CoV-2 series, the published LOESS and the REML spline had similar sensitivity (${pct(T.silence[REF].cov)} and ${pct(T.silence[REML].cov)}) and error (${num(T.silence[REF].covError)} and ${num(T.silence[REML].covError)} d). In observed series they differed: the REML spline found ${num(M[REML].perYear, 1)} waves per year and the published LOESS ${num(M[REF].perYear, 1)}. Some of the additional waves may be false. In simulated series with noise measured at the site, the REML spline found more of the true waves (${pct(T.siteNoise[REML].sens)}, against ${pct(T.siteNoise[REF].sens)}), but ${pct(1 - T.siteNoise[REML].ppv)} of its waves were false, against ${pct(1 - T.siteNoise[REF].ppv)}. The simulated waves were 90–210 d apart, whereas the winter wave was followed by the next after 84 d. The follow-up below tests waves of that kind.`,
     `<strong>Which waves were counted.</strong> The winter wave was chosen because it is known from clinical surveillance to have been widespread. A wave found in that period at a given site may still be a chance finding: at the average rates above, a period of ${M.days} d would contain a wave in about ${pct((M[REF].perYear * M.days) / 365.25)} (published LOESS) or ${pct((M[REML].perYear * M.days) / 365.25)} (REML spline) of series.`)}`)}
+  ${section('wp-short', 'Follow-up: short, closely spaced waves', 'Left: median viral load of the SARS-CoV-2 series by week, without smoothing. Right: share of simulated waves found, by distance between waves.', `
+    <div class="analysis-pair"><div id="wp-pooled" class="analysis-chart"></div><div id="wp-distance" class="analysis-chart"></div></div>
+    ${text(
+    '<strong>Rationale.</strong> A wave that one method finds and another does not can be a real wave that was missed or a false wave that was added. In observed series the two cannot be separated. They can be separated in simulated series, in which the true waves are known.',
+    `<strong>Methods.</strong> The plan was fixed before the simulations. The winter wave was first measured in the pooled curve of all series: viral load doubled in about 9 d, halved in about 15 d, and peaked again 84 d later. Two types of series were then simulated at the sampling dates of all ${W.series} SARS-CoV-2 series, with ${W.reps} replicates. Close waves were artificial waves of this shape, 70–100 d apart, with artificial noise or with noise measured at the site. Replicas followed the pooled curve itself, once with the winter wave and once with that wave removed, so that any wave found in that winter was false.`,
+    `<strong>Missed, not false.</strong> In replicas with the winter wave, the published LOESS found it in ${pct(wRef.winter.present)} and the REML spline in ${pct(wReml.winter.present)} (difference ${num(100 * W.winterDiff.W1.est, 0)} percentage points, 95% CI ${range(W.winterDiff.W1.ci.map((v) => 100 * v), 0)}). In replicas without it, a wave was found in that winter in ${few(wRef.winter.absent)} (LOESS) and ${few(wReml.winter.absent)} (spline). The additional winter waves of the spline in observed series are therefore most probably real.`,
+    `<strong>Accuracy.</strong> On close waves, the spline reduced wave timing error from ${num(wRef.error)} to ${num(wReml.error)} d (ratio ${estIn(wReml.vsRef)}), which met the criterion of 10%. The gain was smaller with artificial noise (${num(wRef.sets.W2.error)} to ${num(wReml.sets.W2.error)} d) than with noise measured at the site (${num(wRef.sets.W3.error)} to ${num(wReml.sets.W3.error)} d). On ordinary SARS-CoV-2 waves, the ratio was ${estIn(wReml.ordinary.vsRef)}. A spline with a fixed penalty (log10 λ = 4) was equally accurate on both, but found ${num(wWhit.noise, 2)} false waves per year in pure noise, against ${num(wReml.noise, 2)} for the REML spline.`,
+    `<strong>Shorter LOESS windows.</strong> LOESS windows of 112 d and 84 d also found more of the close waves (error ratio ${num(w112.vsRef.est, 2)} and ${num(w84.vsRef.est, 2)}), but had ${pct(w112.ordinary.vsRef.est - 1)} and ${pct(w84.ordinary.vsRef.est - 1)} higher error on ordinary waves, because they followed noise. The spline adapts its smoothness to each series, which a fixed window cannot do.`,
+    `<strong>Remaining limit.</strong> No setup recovered close waves well without adding false ones. The spline found ${pct(wReml.distance[90].sens)} of waves 90 d apart and ${pct(wReml.distance[70].sens)} of waves 70 d apart, against ${pct(wReml.distance[180].sens)} at 180 d. At 70 d it was worse than the published LOESS (${pct(wRef.distance[70].sens)}).`)}
+    ${grid(SHORT_COLS, shortRows(W), ['name'])}`)}
   ${section('wp-agree', 'Influence of the data and of the background', 'Percentage of pairs of agents that gave the same answer.', `
     ${grid([['q', 'Question'], ['part', 'Same part of the data'], ['virus', 'Same virus, other part'], ['group', 'Same background group'], ['all', 'All pairs'], ['pPart', 'P, part (within virus)'], ['pGroup', 'P, background']], agreeRows(R))}
     ${text(
@@ -166,7 +195,7 @@ export function markup(R, entry) {
   ${section('wp-compare', 'Comparison with the published analysis', '', grid([['c', 'Published conclusion'], ['p', 'This analysis'], ['s', 'Status']], [
     { c: 'The default spans are not suitable for extracting wave characteristics.', p: `Unanimous among agents; error ${pct(1 - ref.vsDash.est)} lower with the published method.`, s: 'Reproduced' },
     { c: 'No alternative to LOESS is ≥10% better.', p: `Best of ${V.length} setups: ${pct(1 - best.vsRef.est)} lower error.`, s: 'Reproduced' },
-    { c: 'One 196-day window for all viruses.', p: `One setup for all was sufficient by timing error, but the published window found a SARS-CoV-2 wave in winter 2021–22 in ${pct(M[REF].winter)} of series, against ${pct(M[REML].winter)} with the REML spline.`, s: 'Qualified for SARS-CoV-2' },
+    { c: 'One 196-day window for all viruses.', p: `One setup for all was sufficient by timing error, but the published window found a SARS-CoV-2 wave in winter 2021–22 in ${pct(M[REF].winter)} of series, against ${pct(M[REML].winter)} with the REML spline. The follow-up showed that these waves were missed, not absent.`, s: 'Not supported for SARS-CoV-2' },
     { c: 'Peak date should be the primary timing outcome.', p: `Supported for SARS-CoV-2. For influenza and RSV, the midpoint had a smaller error in simulated series (SD ${num(S.mid.sd)} against ${num(S.peak.sd)} d); this was not demonstrated in observed series.`, s: 'Qualified for influenza and RSV' },
     { c: 'Lasting differences between sites are small (repeatability 0.26).', p: `${num(T.lag.seasonal[REF].est, 2)} for influenza and RSV and ${num(T.lag[SC2][REF].est, 2)} for SARS-CoV-2, measured against neighbouring sites rather than the province.`, s: 'Broadly reproduced' },
   ], ['p']))}
@@ -176,12 +205,13 @@ export function markup(R, entry) {
     `<strong>Agents exceeded the limit on analyses.</strong> Each agent was allowed 20 runs of the program; ${N.over} of ${N.finished} made more (median ${num(N.runs, 0)}), and many reported this. More runs increase the chance of selecting a setup that fits one part by accident. The evaluation on new series is not affected.`,
     `<strong>Small parts.</strong> Each agent had ${N.perPart[0]}–${N.perPart[1]} observed series. Agents were asked to state where chance could explain a result; their median confidence was ${num(N.confidence, 0)} on a scale of 0 to 100.`,
     '<strong>Setups scored on the same sites.</strong> The evaluation used new random numbers but the same sites and sampling dates as the agents.',
+    '<strong>Follow-up.</strong> The simulated close waves were modelled on one winter in Canada. The pooled curve is flatter than the curve of a single site, because sites peak on different dates, so that the replicas probably understate how often the wave can be found. The comparisons with ordinary waves and with pure noise were added after the first results.',
     '<strong>Counts of arguments.</strong> The numbers of agents that raised an argument in free text are approximate, because they were identified by words.',
     `<strong>Multiple comparisons.</strong> ${V.length} setups and ${argumentRows(R).length} arguments were tested, and the intervals were not adjusted.`,
   ]))}
   ${section('wp-recommend', 'Recommendations', '', list('ol', [
     '<strong>Influenza and RSV.</strong> The published method (LOESS on the log scale, 196-day window, 2-fold waves) remains suitable. The midpoint can be reported beside the peak date.',
-    '<strong>SARS-CoV-2.</strong> Waves should also be extracted with a REML spline with a low minimum penalty (log10 λ = 3), particularly when waves follow each other closely. Waves found only by the spline should be marked, because about one in four of its waves may be false. Whether it should replace the 196-day window requires simulated waves as short and as closely spaced as those of winter 2021–22.',
+    '<strong>SARS-CoV-2.</strong> A REML spline with a low minimum penalty (log10 λ = 3, c = 0.02, 2-fold waves) is proposed instead of the 196-day window. The number of waves per year should be interpreted as a minimum when waves are less than about 110 d apart.',
     '<strong>Weekly series.</strong> Onset dates from splines should not be compared between sites with different sampling frequencies.',
     '<strong>Reporting.</strong> Sensitivity and PPV should be reported beside wave timing error, because a method can obtain a low error by missing waves.',
     '<strong>Comparison of sites.</strong> Sites should not be ranked by timing from a few waves. For SARS-CoV-2, no lasting difference between sites was detectable.',
@@ -198,11 +228,12 @@ const AGENT_COLS = [['id', 'Agent'], ['group', 'Group'], ['role', 'Background'],
 export const agentRows = (R) => R.agents.map((a) => ({ ...a, group: GROUP[a.group], setup: setupText(a.setup), said: num(a.said, 2), dashSaid: num(a.dashSaid, 2), restRef: num(a.restRef, 2), family: ANSWERS.family[1][a.family], outcome: ANSWERS.outcome[1][a.outcome], scope: ANSWERS.scope[1][a.scope], compare: ANSWERS.compare[1][a.compare] }));
 
 export async function render(rootEl, R, entry) {
-  rootEl.innerHTML = markup(R, entry);
+  const W = await getJSON(`analysis/${entry.id}/short-waves.json?v=${encodeURIComponent(entry.ranAt)}`);
+  rootEl.innerHTML = markup(R, W, entry);
   const $ = (id) => rootEl.querySelector(`#${id}`);
   define(rootEl);
   glossaryList(rootEl, $('wp-glossary-list'));
   dataTable($('wp-setups-csv'), SETUP_COLS.map(([key, label]) => ({ key, label })), R.setups.filter((s) => s.votes || s.name === REF || s.name === DASH).map(setupRow), { title: 'Show all setups', file: 'wave-panel-setups' });
   dataTable($('wp-agents-csv'), AGENT_COLS, agentRows(R), { title: 'Show all answers', file: 'wave-panel-agents' });
-  await embed($('wp-chart'), setupSpec(R));
+  await Promise.all([embed($('wp-chart'), setupSpec(R)), embed($('wp-pooled'), pooledSpec(W)), embed($('wp-distance'), distanceSpec(W))]);
 }
