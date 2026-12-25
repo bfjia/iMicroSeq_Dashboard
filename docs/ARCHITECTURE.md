@@ -168,12 +168,14 @@ ask.js: words -> stored values (live), chips, SQON (api.js helpers), count, port
 | `public/js/analysis-loess-span.js` | LOESS span analysis: draws `public/analysis/loess-span/results.json` and `public/analysis/loess-span/peaks.json` |
 | `public/js/analysis-wave-characteristics.js` | Wave characteristics analysis: draws `public/analysis/wave-characteristics/results.json` and `public/analysis/wave-characteristics/swarm.json` |
 | `public/js/analysis-wave-examples.js` | Its worked examples: draws `public/analysis/wave-characteristics/examples.json` with the beta graphs' code |
+| `public/js/analysis-wave-panel.js` | Wave panel analysis (200 agents): draws `public/analysis/wave-panel/results.json` |
 | `public/js/analysis-sars-cov-2-waves.js` | SARS-CoV-2 waves analysis: draws `public/analysis/sars-cov-2-waves/results.json` |
 | `public/js/glossary.js` | Pop-up definitions of technical terms in the write-ups; add a term as one line in `TERMS` |
 | `public/analysis/` | Analysis results, committed: `public/analysis/index.json` (the list), one folder per analysis |
 | `analysis/loess-span/` | LOESS span analysis: plan, snapshot and run scripts, frozen data, clinical peaks check (`analysis/loess-span/peaks.mjs`, `analysis/loess-span/reference/clinical-peaks.json`), README (run by hand) |
 | `analysis/wave-characteristics/` | Wave characteristics analysis: which smoother recovers wave onset, peak and duration, and comparably between sites (plan, `analysis/wave-characteristics/run.mjs`, README; run by hand, uses the LOESS span snapshot) |
 | `analysis/sars-cov-2-waves/` | SARS-CoV-2 waves analysis: does the virus need its own method (plan, `analysis/sars-cov-2-waves/confirm.mjs`, README; run by hand, uses the LOESS span snapshot) |
+| `analysis/wave-panel/` | Wave characteristics analysis repeated by 200 agents, each with part of the data: plan, agents' tool and answers, evaluation (`analysis/wave-panel/evaluate.mjs`), README (run by hand, uses the LOESS span snapshot) |
 | `analysis/review-2026-12-22/` | Independent review of the three analyses on data of 2026-12-22: findings (`analysis/review-2026-12-22/README.md`), check scripts, reruns and its own snapshots (run by hand; no page) |
 | `public/js/ask.js` | Find samples (home page): question -> portal filters |
 | `public/js/viral.js` | Viral loads panel (styles are in `public/styles.css`) |

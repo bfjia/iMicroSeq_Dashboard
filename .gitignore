@@ -162,3 +162,6 @@ __pycache__/
 # SARS-CoV-2 waves analysis: simulated series written by swarm/make.mjs
 analysis/sars-cov-2-waves/swarm/data.json
 analysis/sars-cov-2-waves/swarm/gate.json
+
+# Wave panel: parts of the data, written by analysis/wave-panel/make.mjs
+analysis/wave-panel/parts/

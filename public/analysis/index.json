@@ -1,5 +1,12 @@
 [
   {
+    "id": "wave-panel",
+    "title": "Recovery of epidemic wave characteristics: majority and minority findings of 200 AI analysts",
+    "summary": "Repeat of the wave characteristics analysis by 200 automated analysts, each with a different background and only part of the data. Majority and minority conclusions were counted and tested on all data.",
+    "dataAsOf": "2026-12-22T14:24:52.856Z",
+    "ranAt": "2026-12-25T14:18:50.131Z"
+  },
+  {
     "id": "sars-cov-2-waves",
     "title": "Detection of SARS-CoV-2 waves: is a virus-specific method needed?",
     "summary": "SARS-CoV-2 waves were detected less reliably than those of other viruses. New smoothers, wave definitions and methods that use neighbouring sites were tested on simulated regions with known waves and checked on observed series.",
