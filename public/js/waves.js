@@ -1,10 +1,11 @@
-// Trend line and wave peaks as recommended by the wave characteristics analysis (/analysis): used by the beta graphs.
-// Trend: LOESS (degree 2) on log values with a window in days, the same for every site, instead of a share of the points.
+// Trend line and wave peaks as recommended by the analyses (/analysis): used by the beta graphs.
+// SARS-CoV-2: penalized spline (wave panel analysis, follow-up on short, close waves). Other viruses: LOESS (degree 2) on log values with a window in days, the same for every site, instead of a share of the points.
 // Same maths as analysis/wave-characteristics/lib.mjs, which is not served: test/beta.test.js checks that they agree.
-import { WAVE_WINDOW } from './config.js';
+import { WAVE_WINDOW, SARS2 } from './config.js';
 
 const DAY = 86400000;
 const OFFSET = 0.003, FOLD = 2, MIN_HEIGHT = 0.1; // analysis settings for the trend and its waves
+const SPLINE_OFFSET = 0.02, SPLINE_MIN_LAMBDA = 1e3; // analysis settings for the SARS-CoV-2 trend
 const CHECK_OFFSET = 0.1, CHECK_MIN_LAMBDA = 1e4; // and for the spline that checks each wave
 const CHECK_DAYS = 42; // a wave is confirmed if the spline has one closer than this
 export const EDGE_DAYS = 28; // no peak dates this close to either end of the data...
@@ -54,8 +55,16 @@ function loessDays(x, z, xs, window) {
   });
 }
 
-// Trend values of the series (x: day numbers, ascending; y: values) at the days xs.
-export const trendAt = (x, y, xs, window = WAVE_WINDOW) => onLog(y, OFFSET, (z) => loessDays(x, z, xs, window));
+// How to smooth an organism: SPLINE, or the LOESS window in days. Passed as `how` below.
+export const SPLINE = 'spline';
+export const smoothing = (organism, window) => (organism === SARS2 ? SPLINE : window ?? WAVE_WINDOW);
+
+// Trend values of the series (x: day numbers, ascending; y: values) at the days xs (spline: days within the series).
+export function trendAt(x, y, xs, how = WAVE_WINDOW) {
+  if (how !== SPLINE) return onLog(y, OFFSET, (z) => loessDays(x, z, xs, how));
+  const f = spline(x, y, SPLINE_OFFSET, SPLINE_MIN_LAMBDA);
+  return Float64Array.from(xs, (d) => f[d - x[0]]);
+}
 
 // Window typed by the viewer -> whole days within [min, max], or null (not a number).
 export function parseWindow(v, min, max) {
@@ -65,10 +74,10 @@ export function parseWindow(v, min, max) {
 
 // rows: the part of series on screen -> rows with valueSmooth. Always fitted on the whole series, so the line
 // doesn't change with the dates chosen. Under 3 dates: no curve, the values themselves.
-export function windowTrend(rows, series, window = WAVE_WINDOW) {
+export function windowTrend(rows, series, how = WAVE_WINDOW) {
   if (!rows.length) return [];
   const fit = series.length < 3 ? rows.map((r) => r.value)
-    : trendAt(series.map((r) => dayNo(r.date)), series.map((r) => r.value), rows.map((r) => dayNo(r.date)), window);
+    : trendAt(series.map((r) => dayNo(r.date)), series.map((r) => r.value), rows.map((r) => dayNo(r.date)), how);
   return rows.map((r, i) => ({ ...r, valueSmooth: fit[i], lineType: 'Trend' }));
 }
 
@@ -100,19 +109,20 @@ function covered(x, d) {
   return !x.some((t, i) => i && t - x[i - 1] > MAX_GAP && t > d - EDGE_DAYS && x[i - 1] < d + EDGE_DAYS);
 }
 
-// Wave peaks of a series (rows sorted by date) -> [{ date, height, sure }]. sure: the penalized spline has the wave too.
-export function wavePeaks(series, window = WAVE_WINDOW) {
+// Wave peaks of a series (rows sorted by date) -> [{ date, height, sure }]. sure: the check has the wave too
+// (LOESS only: the check is a stiffer spline, which would doubt the short waves the SARS-CoV-2 trend is there to find).
+export function wavePeaks(series, how = WAVE_WINDOW) {
   if (series.length < 4) return [];
   const x = series.map((r) => dayNo(r.date)), y = series.map((r) => r.value);
   const days = Array.from({ length: x[x.length - 1] - x[0] + 1 }, (_, i) => x[0] + i);
-  const f = trendAt(x, y, days, window);
+  const f = trendAt(x, y, days, how);
   const found = peaksOf(f).filter((i) => covered(x, days[i]));
   if (!found.length) return [];
-  const check = peaksOf(splineCheck(x, y));
-  return found.map((i) => ({ date: isoDay(days[i]), height: f[i], sure: check.some((k) => Math.abs(k - i) < CHECK_DAYS) }));
+  const check = how === SPLINE ? null : peaksOf(splineCheck(x, y));
+  return found.map((i) => ({ date: isoDay(days[i]), height: f[i], sure: !check || check.some((k) => Math.abs(k - i) < CHECK_DAYS) }));
 }
 
-// ─── The check: penalized spline (Whittaker smoother), penalty chosen per series by REML ─────────────────
+// ─── Penalized spline (Whittaker smoother), penalty chosen per series by REML ─────────────────
 
 // Daily curve minimising sum w (z - f)^2 + lambda x sum (second differences of f)^2. x: days from 0; m: number of days.
 function whittaker(x, z, w, m, lambda) {
@@ -139,9 +149,10 @@ function whittaker(x, z, w, m, lambda) {
 }
 
 // Penalty by REML (grid, then golden section); outliers count less (Student-t weights, 3 rounds).
-export function splineCheck(days, y) {
+export const splineCheck = (days, y) => spline(days, y, CHECK_OFFSET, CHECK_MIN_LAMBDA);
+function spline(days, y, share, minLambda) {
   const x = days.map((d) => d - days[0]), m = x[x.length - 1] + 1;
-  return onLog(y, CHECK_OFFSET, (z) => {
+  return onLog(y, share, (z) => {
     let w = z.map(() => 1), best;
     for (let round = 0; round < 3; round++) {
       const at = (l) => whittaker(x, z, w, m, 10 ** l).reml;
@@ -149,7 +160,7 @@ export function splineCheck(days, y) {
       for (let l = 1; l <= 7.5; l += 0.5) { const v = at(l); if (v < bv) { bv = v; bl = l; } }
       let a = bl - 0.5, d = bl + 0.5;
       for (let k = 0; k < 8; k++) { const p = d - 0.618 * (d - a), q = a + 0.618 * (d - a); if (at(p) < at(q)) d = q; else a = p; }
-      best = whittaker(x, z, w, m, Math.max(CHECK_MIN_LAMBDA, 10 ** ((a + d) / 2)));
+      best = whittaker(x, z, w, m, Math.max(minLambda, 10 ** ((a + d) / 2)));
       w = z.map((v, i) => 5 / (4 + (v - best.f[x[i]]) ** 2 / best.s2));
     }
     return best.f;

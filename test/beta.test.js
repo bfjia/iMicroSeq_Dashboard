@@ -5,10 +5,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { METHODS, waves, covered, daily } from '../analysis/wave-characteristics/lib.mjs';
 import { rng, gauss } from '../analysis/loess-span/lib.mjs';
-import { trendAt, windowTrend, wavePeaks, splineCheck, parseWindow } from '../public/js/waves.js';
+import { trendAt, windowTrend, wavePeaks, splineCheck, parseWindow, smoothing, SPLINE } from '../public/js/waves.js';
 import { viralSpec, betaSpec, withTrend } from '../public/js/viral.js';
 import { scaleToPeak, compareSpec, addPeaks } from '../public/js/compare.js';
-import { WAVE_WINDOW } from '../public/js/config.js';
+import { WAVE_WINDOW, SARS2 } from '../public/js/config.js';
 
 const R = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'public', 'analysis', 'wave-characteristics', 'results.json'), 'utf8'));
 const method = (id) => R.methods.find((m) => m.id === id);
@@ -34,6 +34,22 @@ test('trend: same window, and same values, as the LOESS the analysis recommends'
 test('spline check: same values as the REML spline of the analysis', () => {
   // Settings of the reference spline in analysis/wave-characteristics/swarm/confirm.mjs, whose false-wave rate the page reports.
   for (const { x, y } of CASES) near(splineCheck(x, y), METHODS.reml.fit(x, y, 4, 0.1));
+});
+
+test('SARS-CoV-2: the REML spline proposed by the wave panel follow-up; other viruses keep the LOESS window', () => {
+  assert.deepEqual([smoothing(SARS2, null), smoothing(SARS2, 100), smoothing('Influenza A virus', null), smoothing('Influenza A virus', 100)], [SPLINE, SPLINE, WAVE_WINDOW, 100]);
+  for (const { x, y } of CASES) { // reml:3:0.02:2 in analysis/wave-panel/short.mjs
+    near(trendAt(x, y, daily(x[0], x.at(-1)), SPLINE), METHODS.reml.fit(x, y, 3, 0.02));
+    const s = x.map((d, i) => ({ date: iso(d), value: y[i] })), p = wavePeaks(s, SPLINE);
+    assert.deepEqual(p.map((w) => w.date), waves(METHODS.reml.fit(x, y, 3, 0.02), x[0]).map((w) => w.peak).filter(covered(x)).map(iso));
+    assert.ok(p.every((w) => w.sure));
+    assert.deepEqual(windowTrend(s.slice(5, 9), s, SPLINE), windowTrend(s, s, SPLINE).slice(5, 9));
+  }
+  for (const v of [[0, 0, 0], [0, 0, 0, 0, 0], [5, 5, 5], [-1, 2, 3]]) {
+    const s = v.map((value, i) => ({ date: iso(START + 7 * i), value }));
+    assert.ok(windowTrend(s, s, SPLINE).every((r) => r.valueSmooth >= 0));
+    assert.deepEqual(wavePeaks(s, SPLINE), []);
+  }
 });
 
 test('wavePeaks: same waves as the analysis, without those near the ends or gaps, and confirmed by the spline', () => {

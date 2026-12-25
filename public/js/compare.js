@@ -5,11 +5,11 @@
 import {
   PALETTE, COMPARE_LOESS_SPAN, LOESS_SPAN_MIN, LOESS_SPAN_MAX, COMPARE_MAX_SITES, WAVE_WINDOW, WAVE_WINDOW_MIN, WAVE_WINDOW_MAX,
 } from './config.js';
-import { windowTrend, wavePeaks, parseWindow, EDGE_DAYS } from './waves.js';
+import { windowTrend, wavePeaks, parseWindow, smoothing, SPLINE, EDGE_DAYS } from './waves.js';
 import { BLANK } from './rules.js';
 import {
   BASE, ALL, PRESETS, toggle, fillSelect, getJSON, siteSeries, bestUnit, withTrend, parseSpan, rangeStart, pickOrganism, label, siteText,
-  day, dateWindow, xScale, presetButtons, rangeNote, onDateBox, compareDefaults, windowField,
+  day, dateWindow, xScale, presetButtons, rangeNote, onDateBox, compareDefaults, windowField, SPLINE_NOTE, SPLINE_PEAKS,
 } from './viral.js';
 import { embed, colorScale, panel, failed, dataTable, getParam, setParams } from './charts.js';
 
@@ -147,11 +147,11 @@ export function addPeaks(spec, peaks) {
 const select = (id, text) =>
   `<label class="field-select viral-field-select"><span class="label">${text}</span><select id="${id}"></select></label>`;
 
-const BETA_NOTE = `
+const betaNote = (how) => `
   Each line is one site's trend, divided by that site's highest trend value between From and To, so 100% is each site's own peak.
   Lines compare timing and shape, not size: 100% at one site can be less virus than 20% at another.<br>
-  Each point on a line is worked out from the samples in the <span id="compare-window-shown">${WAVE_WINDOW}</span> days around it, and the closest samples count most. The number of days is the same for every site, so differences in how often sites are sampled matter less.<br>
-  ◆ marks the peak of a wave: at least double the level before and after it. ◇ is a less certain peak, which a second method did not find. Peaks are not marked in the first or last ${EDGE_DAYS} days of a site's data or near gaps in sampling: there is too little data to date them.<br>
+  ${how === SPLINE ? `The lines are smooth trends. ${SPLINE_NOTE}` : `Each point on a line is worked out from the samples in the ${how} days around it, and the closest samples count most. The number of days is the same for every site, so differences in how often sites are sampled matter less. SARS-CoV-2 uses a different method.`}<br>
+  ◆ marks the peak of a wave: at least double the level before and after it. ${how === SPLINE ? SPLINE_PEAKS : '◇ is a less certain peak, which a second method did not find.'} Peaks are not marked in the first or last ${EDGE_DAYS} days of a site's data or near gaps in sampling: there is too little data to date them.<br>
   Scaling removes the measurement unit (each site uses its unit with the most dates), but not differences in lab methods, gene targets or sampling between sites.
   Log scale shows fold change. Click a site in the legend to highlight it.`;
 
@@ -200,7 +200,7 @@ function markup(beta) {
       <p class="viral-notice" id="compare-notice" role="status" hidden></p>
       <div id="compare-chart" class="viral-load-chart"></div>
     </div>
-    <p class="explore-subtitle viral-load-smoothing-note">${beta ? BETA_NOTE : `
+    <p class="explore-subtitle viral-load-smoothing-note" id="compare-note">${beta ? '' : `
       Each line is one site's LOESS trend (polynomial degree 2, span <span id="compare-span-shown">${COMPARE_LOESS_SPAN}</span>), divided by that site's highest trend value between From and To, so 100% is each site's own peak.
       Lines compare timing and shape, not size: 100% at one site can be less virus than 20% at another.<br>
       Scaling removes the measurement unit (each site uses its unit with the most dates), but not differences in lab methods, gene targets or sampling between sites.
@@ -337,13 +337,17 @@ export function compareSites(rootEl, { beta = false, prefix = '' } = {}) {
     rangeNote($('compare-range-note'), win, dates, withData === 1 ? 'This site has' : 'These sites have');
 
     const span = st.span ?? COMPARE_LOESS_SPAN;
-    const days = st.window ?? WAVE_WINDOW;
-    for (const [id, v] of beta ? [['compare-window', days]] : [['compare-span', span]]) {
-      $(id).value = v;
-      $(`${id}-shown`).textContent = v;
+    const how = smoothing(organism, st.window); // beta
+    if (beta) {
+      $('compare-window').value = st.window ?? WAVE_WINDOW;
+      $('compare-window').parentElement.style.display = how === SPLINE ? 'none' : ''; // no window to choose
+      $('compare-note').innerHTML = betaNote(how);
+    } else {
+      $('compare-span').value = span;
+      $('compare-span-shown').textContent = span;
     }
     const old = beta && $('compare-old').checked; // the live page's trend instead (its default span, full series)
-    const fit = beta && !old ? { trend: (visible, series) => windowTrend(visible, series, days) } : { full: beta || $('compare-full').checked };
+    const fit = beta && !old ? { trend: (visible, series) => windowTrend(visible, series, how) } : { full: beta || $('compare-full').checked };
     const peaks = [];
     const rows = [];
     const missing = [];
@@ -359,7 +363,7 @@ export function compareSites(rootEl, { beta = false, prefix = '' } = {}) {
       else if (!r.length) flat.push(p.s.label);
       for (const d of r) rows.push({ ...d, site: p.s.label, unit: label(p.unit) });
       if (beta && !old && r.length && $('compare-peaks').checked) {
-        for (const w of wavePeaks(p.series, days)) {
+        for (const w of wavePeaks(p.series, how)) {
           // A peak between two samples can be a hair above the highest trend value at a sample: keep it at 100%.
           if (w.date >= from && w.date <= to) peaks.push({ ...w, site: p.s.label, value: Math.min(w.height, peak) * (st.raw ? 1 : 100 / peak) });
         }

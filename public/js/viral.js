@@ -5,7 +5,7 @@ import {
   SARS2, PMMOV, LOESS_SPAN, LOESS_SPAN_AREA, LOESS_SPAN_MIN, LOESS_SPAN_MAX, VIRAL_ASSAY, VIRAL_UNIT, ACTIVE_DAYS, HISTORIC_SUFFIX, COMPARE_SITES,
   COMPARE_MAX_SITES, WAVE_WINDOW, WAVE_WINDOW_MIN, WAVE_WINDOW_MAX,
 } from './config.js';
-import { windowTrend, wavePeaks, parseWindow, EDGE_DAYS } from './waves.js';
+import { windowTrend, wavePeaks, parseWindow, smoothing, SPLINE, EDGE_DAYS } from './waves.js';
 import { meanSem, mergeStat, trimBrackets, viralOrganism, BLANK, blankName } from './rules.js';
 import { gql, and, or, isIn, dateRange } from './api.js';
 import {
@@ -502,11 +502,14 @@ export const windowField = (id) => `<label class="viral-span-field"><span>Smooth
   <input type="number" id="${id}-window" class="viral-date-cal-input viral-span-input"
     min="${WAVE_WINDOW_MIN}" max="${WAVE_WINDOW_MAX}" step="7" value="${WAVE_WINDOW}" /></label>`;
 
-const BETA_NOTE = `
-  The solid gray line is the trend. Each point on it is worked out from the samples in the <span id="viral-window-shown">${WAVE_WINDOW}</span> days around it, and the closest samples count most. The number of days is the same for every site and virus.<br>
+// Beta graphs: what the trend is, for the organism chosen (how: waves.js smoothing()).
+export const SPLINE_NOTE = 'For SARS-CoV-2, how smooth the trend is depends on the site\'s own data, because COVID-19 waves can be short and close together. Other viruses use a fixed number of days.';
+const betaNote = (how) => `
+  The solid gray line is the trend. ${how === SPLINE ? SPLINE_NOTE : `Each point on it is worked out from the samples in the ${how} days around it, and the closest samples count most. The number of days is the same for every site. SARS-CoV-2 uses a different method.`}<br>
   It is fitted on a log scale, so one very high value can't pull it up. This also makes it run below the average of the points.<br>
   <span id="viral-peak-note"></span>`;
-const PEAK_NOTE = `◆ marks the peak of a wave: at least double the level before and after it. ◇ is a less certain peak, which a second method did not find. Peaks are not marked in the first or last ${EDGE_DAYS} days of data (the most recent are shaded) or near gaps in sampling: there is too little data to date them.`;
+export const SPLINE_PEAKS = 'In tests, up to one in four marked peaks was false, and waves less than about three months apart were often missed.';
+const peakNote = (how) => `◆ marks the peak of a wave: at least double the level before and after it. ${how === SPLINE ? SPLINE_PEAKS : '◇ is a less certain peak, which a second method did not find.'} Peaks are not marked in the first or last ${EDGE_DAYS} days of data (the most recent are shaded) or near gaps in sampling: there is too little data to date them.`;
 const NO_PEAK_NOTE = 'Peaks are only marked for a single site. This method has not been tested on several sites combined.';
 
 function markup(beta) {
@@ -553,7 +556,7 @@ function markup(beta) {
     <div class="viral-chart-wrap">
       <div id="viral-load-chart" class="viral-load-chart"></div>
       <p class="explore-subtitle viral-load-smoothing-note" id="viral-smoothing-note">
-        ${beta ? BETA_NOTE : `The solid gray trend line is LOESS-smoothed (polynomial degree ${LOESS_DEGREE}, span <span id="viral-span-shown">${LOESS_SPAN}</span>).<br>By default it smooths only across the visible date window. Turn on Full-series LOESS to fit across all data matching your filters.`}
+        ${beta ? '' : `The solid gray trend line is LOESS-smoothed (polynomial degree ${LOESS_DEGREE}, span <span id="viral-span-shown">${LOESS_SPAN}</span>).<br>By default it smooths only across the visible date window. Turn on Full-series LOESS to fit across all data matching your filters.`}
       </p>
     </div>
     <div id="viral-table"></div>
@@ -694,10 +697,14 @@ export function initViral(rootEl, { beta = false } = {}) {
     const visible = series.filter((d) => d.date >= from && d.date <= to);
     const spanDefault = r.single ? LOESS_SPAN : LOESS_SPAN_AREA;
     const span = st.span ?? spanDefault;
-    const days = st.window ?? WAVE_WINDOW;
-    for (const [id, v] of beta ? [['viral-window', days]] : [['viral-span', span]]) {
-      $(id).value = v;
-      $(`${id}-shown`).textContent = v;
+    const how = smoothing(organism, st.window); // beta
+    if (beta) {
+      $('viral-window').value = st.window ?? WAVE_WINDOW;
+      $('viral-window').parentElement.style.display = how === SPLINE ? 'none' : ''; // no window to choose
+      note.innerHTML = betaNote(how);
+    } else {
+      $('viral-span').value = span;
+      $('viral-span-shown').textContent = span;
     }
     const links = new Map(); // date -> portal link
     for (const d of keys ? visible : []) {
@@ -706,7 +713,7 @@ export function initViral(rootEl, { beta = false } = {}) {
     }
     const old = beta && $('viral-old').checked;
     const oldRows = old ? withTrend(visible, visible, spanDefault) : []; // as the dashboard draws it by default
-    const rows = (beta ? windowTrend(visible, series, days) : withTrend(visible, $('viral-loess-full-series').checked ? series : visible, span))
+    const rows = (beta ? windowTrend(visible, series, how) : withTrend(visible, $('viral-loess-full-series').checked ? series : visible, span))
       .map((d, i) => ({ ...d, ...(links.get(d.date) ?? linkTo(null)), ...(old && { valueOld: oldRows[i].valueSmooth, oldType: OLD_TREND }) }));
     const unitLabel = label(unit);
     const narrow = chartEl.clientWidth < 600;
@@ -727,13 +734,14 @@ export function initViral(rootEl, { beta = false } = {}) {
       });
       if (beta) {
         $('viral-peaks').disabled = !r.single;
-        $('viral-peak-note').textContent = r.single ? PEAK_NOTE : NO_PEAK_NOTE;
+        $('viral-peak-note').textContent = r.single ? peakNote(how) : NO_PEAK_NOTE;
+        if (how === SPLINE) spec.description = 'Viral load by date: mean with ±SEM error bars and a smooth trend line';
         const last = dates[dates.length - 1];
         const edge = new Date(Date.parse(last) - EDGE_DAYS * DAY).toISOString().slice(0, 10);
         const marks = r.single && $('viral-peaks').checked;
         betaSpec(spec, {
           old,
-          peaks: marks ? wavePeaks(series, days).filter((p) => p.date >= from && p.date <= to).map((p) => ({ ...p, text: dayText(p.date) })) : [],
+          peaks: marks ? wavePeaks(series, how).filter((p) => p.date >= from && p.date <= to).map((p) => ({ ...p, text: dayText(p.date) })) : [],
           recent: marks && to > edge ? { from: edge > from ? edge : from, to: last < to ? last : to } : null,
         });
       }
