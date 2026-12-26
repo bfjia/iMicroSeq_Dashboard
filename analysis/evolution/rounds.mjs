@@ -19,8 +19,8 @@ async function close(k) {
   const pool = [...mine.map((a) => ({ id: a.id, family: a.family ?? before.next.find((n) => n.id === a.id).family, born: k })), ...(before ? before.kept : [])].filter((e) => entry(e.id)), missing = mine.filter((a) => !entry(a.id)).map((a) => a.id);
   const file = join(ARENA, `gate${k}.json`), jobs = pool.map((e) => ({ id: e.id, code: entry(e.id).code })), R = [];
   // Several short runs, so that one slow or broken finder cannot stop the others.
-  for (let i = 0; i < jobs.length; i += 10) R.push(...await run(file, jobs.slice(i, i + 10), { children: 20, limit: 900e3 }));
-  const ref = await run(file, [{ id: 'reml', name: REML }], { children: 20 }), by = Object.groupBy(R, (r) => r.job);
+  for (let i = 0; i < jobs.length; i += 10) R.push(...await run(file, jobs.slice(i, i + 10), { children: 12, limit: 900e3 }));
+  const ref = await run(file, [{ id: 'reml', name: REML }], { children: 12 }), by = Object.groupBy(R, (r) => r.job);
   const sort = (L) => L.sort((a, b) => a.job.localeCompare(b.job) || a.i - b.i);
   const table = pool.map((e) => { const L = sort(by[e.id]), s = summary(L), q = ratio(L, sort(ref)); return { ...e, name: entry(e.id).answer.name, ...s, ratio: q.est, ci: q.ci, slow: s.ms > SLOW }; }).sort((a, b) => a.error - b.error), able = table.filter((t) => !t.slow && t.id !== 'T000');
   const out = { round: k, ranAt: new Date().toISOString(), missing, reference: summary(ref), table };
@@ -29,7 +29,7 @@ async function close(k) {
     for (const t of rest) if (extra.length < other && ![...best, ...extra].some((b) => b.family === t.family)) extra.push(t); // families not yet present first
     for (const t of rest) if (extra.length < other && !extra.includes(t)) extra.push(t);
     out.kept = [...best, ...extra].map(({ id, family, born }) => ({ id, family, born }));
-    if (k === 1) { const g = await run(file, [{ id: 'T000', code: GUEST.code }], { children: 20 }), q = ratio(sort(g), sort(ref)); out.guest = { ...summary(g), ratio: q.est, ci: q.ci }; out.kept.push({ id: 'T000', family: 'bayes', born: 0 }); }
+    if (k === 1) { const g = await run(file, [{ id: 'T000', code: GUEST.code }], { children: 12 }), q = ratio(sort(g), sort(ref)); out.guest = { ...summary(g), ratio: q.est, ci: q.ci }; out.kept.push({ id: 'T000', family: 'bayes', born: 0 }); }
     const r = rng(SEED + 100 * k), of = (id) => (id === 'T000' && k === 1 ? out.guest : table.find((t) => t.id === id)).ratio.toFixed(3), next = AGENTS.filter((a) => a.round === k + 1);
     out.next = next.map((a, j) => {
       const A = out.kept[j % out.kept.length], L = out.kept.filter((o) => o.id !== A.id), far = L.filter((o) => o.family !== A.family), from = far.length ? far : L, B = from[Math.floor(from.length * r() ** 1.5)]; // the better ones more often

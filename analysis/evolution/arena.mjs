@@ -4,6 +4,7 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fork } from 'node:child_process';
+import { setPriority, constants } from 'node:os';
 import { rng, gauss, quantile, median, loessPredict } from '../loess-span/lib.mjs';
 import { waves, daily, offset, diffSd, whittaker, remlFit, match, compare, covered } from '../wave-characteristics/lib.mjs';
 import { observe, siteNoise } from '../wave-characteristics/sim.mjs';
@@ -63,25 +64,29 @@ export const copyOf = (o) => [[...o.x], [...o.y], { peers: o.peers.map((p) => ({
 // Scores one setup (name of the bayes panel) or function on series k, k + n, ... of a file. Runs in a child without rights to write or start programs.
 if (process.argv[2] === '--finder-child' && process.send) {
   process.on('message', ({ file, jobs, k, n }) => {
-    const L = JSON.parse(readFileSync(file, 'utf8')), F = jobs.map((j) => (j.code ? build(j.code) : null)), out = [];
+    const L = JSON.parse(readFileSync(file, 'utf8')), F = jobs.map((j) => (j.code ? build(j.code) : null)), out = [], cpu = jobs.map(() => [0, 0]);
     L.forEach((o, i) => {
       if (i % n !== k) return;
       jobs.forEach((j, q) => {
-        const t0 = performance.now();
+        const t0 = process.cpuUsage();
         let W, error = null;
         try { W = j.code ? waveList(F[q]()(...copyOf(o), H), o.x) : find(j.name, o, { seed: 1 }); } catch (e) { W = []; error = String(e?.message || e).slice(0, 200); }
-        const ms = performance.now() - t0, ok = covered(o.x), s = score(o, W), d = s.pairs.map(([t, w]) => w.peak - t.peak);
-        out.push({ job: j.id, i, set: o.set, site: o.site, from: o.from ?? null, cost: s.cost, n: s.n, miss: s.miss, extra: s.extra, d: d.reduce((a, b) => a + b, 0), dd: d.reduce((a, b) => a + b * b, 0), lag: o.lag != null && j.lag ? d.map((v) => [o.lag, v]) : undefined, found: j.keep ? W.filter((w) => ok(w.peak)).map((w) => w.peak) : undefined, ms, error });
+        const u = process.cpuUsage(t0), ok = covered(o.x), s = score(o, W), d = s.pairs.map(([t, w]) => w.peak - t.peak);
+        out.push({ job: j.id, i, set: o.set, site: o.site, from: o.from ?? null, cost: s.cost, n: s.n, miss: s.miss, extra: s.extra, d: d.reduce((a, b) => a + b, 0), dd: d.reduce((a, b) => a + b * b, 0), lag: o.lag != null && j.lag ? d.map((v) => [o.lag, v]) : undefined, found: j.keep ? W.filter((w) => ok(w.peak)).map((w) => w.peak) : undefined, error });
+        cpu[q][0] += (u.user + u.system) / 1000; cpu[q][1]++;
       });
     });
-    process.send({ out }, () => process.disconnect());
+    // Processor time, mean of all series: clock time would depend on what else the computer does.
+    const ms = Object.fromEntries(jobs.map((j, q) => [j.id, cpu[q][0] / cpu[q][1]]));
+    process.send({ out: out.map((r) => ({ ...r, ms: ms[r.job] })) }, () => process.disconnect());
   });
   process.send({ ready: true });
 }
 // jobs: [{ id, name | code }]. A run that takes too long is stopped. -> rows
-export function run(file, jobs, { children = 4, limit = 300e3 } = {}) {
+export function run(file, jobs, { children = 2, limit = 300e3 } = {}) {
   return Promise.all(Array.from({ length: children }, (_, k) => new Promise((ok, no) => {
     const c = fork(join(HERE, 'arena.mjs'), ['--finder-child'], { execArgv: ['--permission', '--allow-fs-read=*', '--no-warnings'], stdio: ['ignore', 'ignore', 'pipe', 'ipc'] });
+    try { setPriority(c.pid, constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* already ended */ } // the computer stays usable
     let err = '', done = false;
     const timer = setTimeout(() => { done = true; c.kill(); no(new Error(`Stopped after ${limit / 1000} s: the function is too slow or does not end.`)); }, limit);
     c.stderr.on('data', (t) => { err += t; });

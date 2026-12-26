@@ -1,6 +1,6 @@
 // Evolution tournament: the only tool the agents were given. It scores their functions on the practice series, stores every
 // attempt in entries/<agent>/ and counts them. Usage: node analysis/evolution/tool.mjs <agent, e.g. T017> <command>
-import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { AGENTS, parentsOf } from './brief.mjs';
 import { HERE, ARENA, REML, build, run, summary, ratio, read, waves, waveList, H, copyOf, mean } from './arena.mjs';
@@ -96,7 +96,19 @@ async function forgeOne(code) {
   return { F, R };
 }
 
+// At most SLOTS agents score at the same time, two processes each, so that the computer stays usable.
+const SLOTS = 6, LOCKS = join(HERE, 'entries', '.slots');
+async function slot() {
+  mkdirSync(LOCKS, { recursive: true });
+  for (const end = Date.now() + 100e3; Date.now() < end; await new Promise((ok) => setTimeout(ok, 300 + 500 * Math.random()))) for (let k = 0; k < SLOTS; k++) {
+    const d = join(LOCKS, String(k));
+    try { mkdirSync(d); process.on('exit', () => rmSync(d, { recursive: true, force: true })); return; } catch { /* taken */ }
+    try { if (Date.now() - statSync(d).mtimeMs > 330e3) rmSync(d, { recursive: true, force: true }); } catch { /* released */ }
+  }
+  throw new Error('The computer is busy. Run the same command again; this was not counted.');
+}
 async function main() {
+  if (['try', 'show', 'compare', 'parents'].includes(cmd)) await slot();
   if (cmd === 'help') return console.log(me.task === 'forger' ? FORGER : FINDER);
   if (cmd === 'target' && me.task === 'forger') return console.log(me.target === 'spline' ? '(x, y, near, H) => H.waves(H.spline3(x, y), x[0], 2)   // spline3: penalized spline on the log scale, stiffness estimated from the record' : target().code);
   if (cmd === 'parents' && me.round > 1) {
