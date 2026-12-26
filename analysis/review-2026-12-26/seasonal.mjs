@@ -21,12 +21,13 @@ function outbreak(re, size) { // daily new infections of one epidemic, largest v
   for (let d = 0; d < 330; d++) { let n = 0; for (let h = 0; h < 4; h++) { const x = ((re / 4) * S * I) / 4, y = E / 8, z = I / 16; S -= x; E += x - y; I += y - z; n += x; } v.push(n); }
   const m = Math.max(...v); return v.map((q) => (q / m) * size);
 }
-const winters = (r, B) => Array.from({ length: 8 }, (_, k) => { const t = day(2019 + k, 11, 5) + (B ? 60 : 0) + 25 * normal(r), w = [{ t, re: u(r, 1.3, 1.8), h: Math.exp(0.6 * normal(r)) }]; if (r() < 0.2) w.push({ t: t + u(r, 60, 110), re: u(r, 1.3, 1.8), h: Math.exp(0.6 * normal(r)) }); return w; }).flat();
-function site(W, a, b, r) {
+export const winters = (r, B) => Array.from({ length: 8 }, (_, k) => { const t = day(2019 + k, 11, 5) + (B ? 60 : 0) + 25 * normal(r), w = [{ t, re: u(r, 1.3, 1.8), h: Math.exp(0.6 * normal(r)) }]; if (r() < 0.2) w.push({ t: t + u(r, 60, 110), re: u(r, 1.3, 1.8), h: Math.exp(0.6 * normal(r)) }); return w; }).flat();
+export function site(W, a, b, r) {
   const lag = 6 * normal(r), base = u(r, 0.005, 0.03), n = b - a + 1, inc = new Float64Array(n + 40).fill(base);
   for (const w of W) outbreak(w.re * Math.exp(0.04 * normal(r)), w.h * Math.exp(0.3 * normal(r))).forEach((v, d) => { const i = Math.round(w.t + lag) + d - a + 40; if (i >= 0 && i < inc.length) inc[i] += v; });
   return Float64Array.from({ length: n }, (_, i) => { let s = 0; for (let k = 0; k < 40; k++) s += SHED[k] * inc[i + 40 - k]; return s; });
 }
+if (import.meta.filename === process.argv[1]) {
 const L = load(), S = L.D.sites.filter((s) => VIRUS[s.organism] && VIRUS[s.organism] !== 'SARS-CoV-2'), rows = [], real = {};
 S.forEach((s, i) => {
   const virus = VIRUS[s.organism], z = residuals(s), ok = covered(s.x), years = (s.x.at(-1) - s.x[0]) / 365.25;
@@ -48,3 +49,4 @@ for (const virus of ['Influenza A', 'Influenza B', 'RSV', 'all']) {
   console.log(virus, R.length, 'series', sum(R.map((o) => o.r.loess.n)), 'waves'); console.table(out[virus]);
 }
 writeFileSync(join(import.meta.dirname, 'seasonal.json'), `${JSON.stringify(out, null, 1)}\n`);
+}

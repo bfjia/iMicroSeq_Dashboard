@@ -1,0 +1,74 @@
+{
+ "Influenza A: LOESS 196 d": {
+  "waves": 489,
+  "peak, SD (d)": 12.7,
+  "midpoint, SD (d)": 12.7,
+  "ratio (95% CI)": "1 (0.927 to 1.1)"
+ },
+ "Influenza A: REML spline": {
+  "waves": 476,
+  "peak, SD (d)": 12.7,
+  "midpoint, SD (d)": 13.1,
+  "ratio (95% CI)": "1.03 (0.941 to 1.14)"
+ },
+ "Influenza B: LOESS 196 d": {
+  "waves": 409,
+  "peak, SD (d)": 13.8,
+  "midpoint, SD (d)": 14.3,
+  "ratio (95% CI)": "1.04 (0.982 to 1.1)"
+ },
+ "Influenza B: REML spline": {
+  "waves": 376,
+  "peak, SD (d)": 14.6,
+  "midpoint, SD (d)": 14.5,
+  "ratio (95% CI)": "0.994 (0.94 to 1.05)"
+ },
+ "RSV: LOESS 196 d": {
+  "waves": 494,
+  "peak, SD (d)": 10.3,
+  "midpoint, SD (d)": 10.7,
+  "ratio (95% CI)": "1.04 (0.951 to 1.14)"
+ },
+ "RSV: REML spline": {
+  "waves": 490,
+  "peak, SD (d)": 10.6,
+  "midpoint, SD (d)": 10.7,
+  "ratio (95% CI)": "1 (0.894 to 1.13)"
+ },
+ "SARS-CoV-2, usual: LOESS 196 d": {
+  "waves": 2430,
+  "peak, SD (d)": 8.31,
+  "midpoint, SD (d)": 11.9,
+  "ratio (95% CI)": "1.44 (1.34 to 1.54)"
+ },
+ "SARS-CoV-2, usual: REML spline": {
+  "waves": 2531,
+  "peak, SD (d)": 6.71,
+  "midpoint, SD (d)": 9.09,
+  "ratio (95% CI)": "1.36 (1.21 to 1.52)"
+ },
+ "SARS-CoV-2, dense: LOESS 196 d": {
+  "waves": 2279,
+  "peak, SD (d)": 10.4,
+  "midpoint, SD (d)": 16.9,
+  "ratio (95% CI)": "1.63 (1.54 to 1.73)"
+ },
+ "SARS-CoV-2, dense: REML spline": {
+  "waves": 2216,
+  "peak, SD (d)": 6.55,
+  "midpoint, SD (d)": 9.52,
+  "ratio (95% CI)": "1.45 (1.34 to 1.57)"
+ },
+ "Influenza and RSV: LOESS 196 d": {
+  "waves": 1392,
+  "peak, SD (d)": 12.3,
+  "midpoint, SD (d)": 12.6,
+  "ratio (95% CI)": "1.02 (0.985 to 1.07)"
+ },
+ "Influenza and RSV: REML spline": {
+  "waves": 1342,
+  "peak, SD (d)": 12.6,
+  "midpoint, SD (d)": 12.7,
+  "ratio (95% CI)": "1.01 (0.963 to 1.06)"
+ }
+}
