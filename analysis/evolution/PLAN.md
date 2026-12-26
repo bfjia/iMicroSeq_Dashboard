@@ -41,3 +41,4 @@ The earlier analyses, the beta graphs and the dashboard are not changed. If the 
 - Four agents of round 1 (T001, T010, T049, T073) were run first as a pilot; their submissions were kept. The other agents were started in groups.
 - While round 1 ran, scoring was changed to 2 processes per run instead of 4 and at most 6 runs at once, and the speed limit was measured in processor time instead of elapsed time, to limit the load on the computer. The error scores do not depend on these settings.
 - Round 1 was interrupted on 2026-12-25 at about 19:30 local time, when 44 of 80 agents had submitted. The other 36 were resumed from their saved attempts and conversations.
+- Round 2 was stopped by a usage limit within minutes of its start (one agent had made 3 attempts, the others none) and resumed about 20:30 the same day.
