@@ -172,3 +172,6 @@ analysis/bayes-panel/parts/
 # Evolution tournament: simulated series written by analysis/evolution/arena.mjs, and the agents' attempts (kept in answers.json)
 analysis/evolution/arena/
 analysis/evolution/entries/
+
+# Variant takeovers: private clinical sequence metadata and extracts, never committed
+analysis/variant-takeovers/raw/
