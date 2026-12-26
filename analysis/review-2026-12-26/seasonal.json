@@ -1,0 +1,202 @@
+{
+ "Influenza A": {
+  "loess": {
+   "error": 12.1,
+   "ratio to LOESS 196 d (95% CI)": "1 (1 to 1)",
+   "found": 0.795,
+   "reported waves that are true": 0.963,
+   "waves per year, simulated": 0.83,
+   "observed": 0.861
+  },
+  "span": {
+   "error": 15.7,
+   "ratio to LOESS 196 d (95% CI)": "1.29 (1.23 to 1.37)",
+   "found": 0.729,
+   "reported waves that are true": 0.906,
+   "waves per year, simulated": 0.816,
+   "observed": 0.841
+  },
+  "span3": {
+   "error": 15.6,
+   "ratio to LOESS 196 d (95% CI)": "1.29 (1.22 to 1.36)",
+   "found": 0.705,
+   "reported waves that are true": 0.918,
+   "waves per year, simulated": 0.78,
+   "observed": 0.806
+  },
+  "reml": {
+   "error": 12.3,
+   "ratio to LOESS 196 d (95% CI)": "1.02 (0.982 to 1.06)",
+   "found": 0.79,
+   "reported waves that are true": 0.951,
+   "waves per year, simulated": 0.844,
+   "observed": 0.891
+  },
+  "loess112": {
+   "error": 13.6,
+   "ratio to LOESS 196 d (95% CI)": "1.12 (1.07 to 1.17)",
+   "found": 0.829,
+   "reported waves that are true": 0.92,
+   "waves per year, simulated": 0.92,
+   "observed": 0.915
+  },
+  "fixed": {
+   "error": 12.4,
+   "ratio to LOESS 196 d (95% CI)": "1.02 (0.989 to 1.06)",
+   "found": 0.739,
+   "reported waves that are true": 0.972,
+   "waves per year, simulated": 0.77,
+   "observed": 0.856
+  }
+ },
+ "Influenza B": {
+  "loess": {
+   "error": 14.5,
+   "ratio to LOESS 196 d (95% CI)": "1 (1 to 1)",
+   "found": 0.671,
+   "reported waves that are true": 0.967,
+   "waves per year, simulated": 0.702,
+   "observed": 0.559
+  },
+  "span": {
+   "error": 15.8,
+   "ratio to LOESS 196 d (95% CI)": "1.09 (1.04 to 1.15)",
+   "found": 0.72,
+   "reported waves that are true": 0.931,
+   "waves per year, simulated": 0.789,
+   "observed": 0.724
+  },
+  "span3": {
+   "error": 16.2,
+   "ratio to LOESS 196 d (95% CI)": "1.12 (1.07 to 1.16)",
+   "found": 0.661,
+   "reported waves that are true": 0.94,
+   "waves per year, simulated": 0.719,
+   "observed": 0.713
+  },
+  "reml": {
+   "error": 15.2,
+   "ratio to LOESS 196 d (95% CI)": "1.05 (1.01 to 1.09)",
+   "found": 0.638,
+   "reported waves that are true": 0.957,
+   "waves per year, simulated": 0.682,
+   "observed": 0.518
+  },
+  "loess112": {
+   "error": 14.7,
+   "ratio to LOESS 196 d (95% CI)": "1.02 (0.968 to 1.06)",
+   "found": 0.74,
+   "reported waves that are true": 0.918,
+   "waves per year, simulated": 0.825,
+   "observed": 0.611
+  },
+  "fixed": {
+   "error": 14.9,
+   "ratio to LOESS 196 d (95% CI)": "1.03 (0.998 to 1.07)",
+   "found": 0.604,
+   "reported waves that are true": 0.974,
+   "waves per year, simulated": 0.628,
+   "observed": 0.559
+  }
+ },
+ "RSV": {
+  "loess": {
+   "error": 11.2,
+   "ratio to LOESS 196 d (95% CI)": "1 (1 to 1)",
+   "found": 0.808,
+   "reported waves that are true": 0.971,
+   "waves per year, simulated": 0.815,
+   "observed": 0.786
+  },
+  "span": {
+   "error": 14.1,
+   "ratio to LOESS 196 d (95% CI)": "1.26 (1.2 to 1.33)",
+   "found": 0.765,
+   "reported waves that are true": 0.913,
+   "waves per year, simulated": 0.826,
+   "observed": 0.791
+  },
+  "span3": {
+   "error": 14,
+   "ratio to LOESS 196 d (95% CI)": "1.25 (1.18 to 1.32)",
+   "found": 0.748,
+   "reported waves that are true": 0.932,
+   "waves per year, simulated": 0.789,
+   "observed": 0.767
+  },
+  "reml": {
+   "error": 11.4,
+   "ratio to LOESS 196 d (95% CI)": "1.02 (0.975 to 1.06)",
+   "found": 0.816,
+   "reported waves that are true": 0.955,
+   "waves per year, simulated": 0.845,
+   "observed": 0.757
+  },
+  "loess112": {
+   "error": 12.1,
+   "ratio to LOESS 196 d (95% CI)": "1.08 (1.04 to 1.13)",
+   "found": 0.823,
+   "reported waves that are true": 0.934,
+   "waves per year, simulated": 0.865,
+   "observed": 0.786
+  },
+  "fixed": {
+   "error": 11.1,
+   "ratio to LOESS 196 d (95% CI)": "0.996 (0.96 to 1.03)",
+   "found": 0.788,
+   "reported waves that are true": 0.971,
+   "waves per year, simulated": 0.793,
+   "observed": 0.742
+  }
+ },
+ "all": {
+  "loess": {
+   "error": 12.6,
+   "ratio to LOESS 196 d (95% CI)": "1 (1 to 1)",
+   "found": 0.759,
+   "reported waves that are true": 0.967,
+   "waves per year, simulated": "",
+   "observed": ""
+  },
+  "span": {
+   "error": 15.2,
+   "ratio to LOESS 196 d (95% CI)": "1.21 (1.17 to 1.25)",
+   "found": 0.738,
+   "reported waves that are true": 0.916,
+   "waves per year, simulated": "",
+   "observed": ""
+  },
+  "span3": {
+   "error": 15.2,
+   "ratio to LOESS 196 d (95% CI)": "1.21 (1.17 to 1.25)",
+   "found": 0.705,
+   "reported waves that are true": 0.929,
+   "waves per year, simulated": "",
+   "observed": ""
+  },
+  "reml": {
+   "error": 13,
+   "ratio to LOESS 196 d (95% CI)": "1.03 (1.01 to 1.06)",
+   "found": 0.749,
+   "reported waves that are true": 0.954,
+   "waves per year, simulated": "",
+   "observed": ""
+  },
+  "loess112": {
+   "error": 13.4,
+   "ratio to LOESS 196 d (95% CI)": "1.07 (1.04 to 1.1)",
+   "found": 0.798,
+   "reported waves that are true": 0.924,
+   "waves per year, simulated": "",
+   "observed": ""
+  },
+  "fixed": {
+   "error": 12.8,
+   "ratio to LOESS 196 d (95% CI)": "1.02 (0.997 to 1.04)",
+   "found": 0.711,
+   "reported waves that are true": 0.972,
+   "waves per year, simulated": "",
+   "observed": ""
+  }
+ }
+}
