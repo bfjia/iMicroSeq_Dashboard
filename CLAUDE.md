@@ -29,6 +29,7 @@ Proof-of-concept dashboard for the [Canadian iMicroSeq Data Portal](https://imic
 | `public/qa.html`, `public/js/qa.js` | Data quality checks page (not in the menu; linked from the dashboard footer) |
 | `public/beta.html`, `public/js/beta.js` | Beta page at `/beta` (linked only from the wave characteristics write-up): viral loads and Compare sites graphs with the trend and wave peaks the analyses recommend, for review; old `#ask` and compare links redirect |
 | `public/js/waves.js` | Beta graphs' method: REML spline for SARS-CoV-2, 196-day LOESS for other viruses, both on the log scale; wave peaks, spline check. Same maths as `analysis/wave-characteristics/lib.mjs` (`test/beta.test.js` checks) |
+| `public/js/vote.js` | Second SARS-CoV-2 peak method on trial on the beta viral loads graph (▲): the evolution analysis' winner, same result as its code (`test/vote.test.js` checks). Never for comparing dates between sites |
 | `public/compare.html`, `public/js/compare.js` | Compare sites at `/compare`: viral load trends at up to 15 sites, each as % of its own peak; linked from viral loads |
 | `public/analysis.html`, `public/js/analysis.js` | Analyses at `/analysis` (linked from no page): list from `public/analysis/index.json`, `?a=<id>` loads `public/js/analysis-<id>.js` with its committed results file |
 | `public/js/analysis-loess-span.js` | LOESS span analysis page part: every number from `public/analysis/loess-span/results.json` and `public/analysis/loess-span/peaks.json` |

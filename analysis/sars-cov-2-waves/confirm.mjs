@@ -18,7 +18,7 @@ const SALT = 83e6, SEED = 20261222, REPS = 10, FLAT = 5, BOOT = 2000, OWN = [0.0
 const ENTRY = {
   id: 'sars-cov-2-waves',
   title: 'Detection of SARS-CoV-2 waves: is a virus-specific method needed?',
-  summary: 'SARS-CoV-2 waves were detected less reliably than those of other viruses. New smoothers, wave definitions and methods that use neighbouring sites were tested on simulated regions with known waves and checked on observed series.',
+  summary: 'SARS-CoV-2 waves were detected less reliably than those of other viruses. New smoothers, wave definitions and methods that use neighbouring sites were tested on simulated regions with known waves and checked on observed series. The method recommended here was later replaced (see the first analysis by 200 AI analysts).',
 };
 const EXAMPLE = 'Edmonton Goldbar', BEST = 'm59'; // site of the worked example of ../wave-characteristics; method drawn beside the current one
 const cull = JSON.parse(readFileSync(join(HERE, 'cull.json'), 'utf8'));

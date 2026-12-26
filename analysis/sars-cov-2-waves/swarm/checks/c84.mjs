@@ -6,7 +6,7 @@ const A = '../../../wave-characteristics/';
 const { waves, METHODS, covered, daily } = await import(A + 'lib.mjs');
 const { judge } = await import(A + '../sars-cov-2-waves/world.mjs');
 const { observe, siteNoise } = await import(A + 'sim.mjs');
-const { rng, gauss } = await import(new URL('../loess-span/lib.mjs', A).href);
+const { rng, gauss } = await import(A + '../loess-span/lib.mjs');
 
 const worlds = JSON.parse(readFileSync(new URL('../data.json', import.meta.url)));
 const series = [...worlds[0], ...worlds[1]];

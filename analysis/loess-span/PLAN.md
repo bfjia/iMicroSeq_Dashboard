@@ -59,7 +59,7 @@ No commit or push without j's approval.
 
 ## Deviations from the plan
 
-Recorded after the analysis was run. None changed a pre-specified setting.
+Recorded after the analysis was run. None changed a pre-specified setting of the main analysis. Deviation 5 changed the primary outcome of the clinical comparison after its first results had been seen.
 
 1. **Series analysed.** 829 series were analysed rather than the 720 counted at planning. They comprised 710 single-site series, after an added requirement of ≥10 non-zero values, and 119 city or province aggregates, which the dashboard also draws.
 2. **Block-size sensitivity (added).** The recommended span was recomputed with 1-, 7- and 28-day blocks, and each choice was evaluated in the simulation. The primary analysis kept 14-day blocks.

@@ -23,14 +23,14 @@
   {
     "id": "sars-cov-2-waves",
     "title": "Detection of SARS-CoV-2 waves: is a virus-specific method needed?",
-    "summary": "SARS-CoV-2 waves were detected less reliably than those of other viruses. New smoothers, wave definitions and methods that use neighbouring sites were tested on simulated regions with known waves and checked on observed series.",
+    "summary": "SARS-CoV-2 waves were detected less reliably than those of other viruses. New smoothers, wave definitions and methods that use neighbouring sites were tested on simulated regions with known waves and checked on observed series. The method recommended here was later replaced (see the first analysis by 200 AI analysts).",
     "dataAsOf": "2026-12-22T14:24:52.856Z",
     "ranAt": "2026-12-22T14:34:22.467Z"
   },
   {
     "id": "wave-characteristics",
     "title": "Recovery of epidemic wave characteristics from wastewater viral load series",
-    "summary": "Test of whether the trend lines date epidemic waves correctly, and in the same way at every site. LOESS and nine alternative smoothers were compared on simulated series with known waves and checked on observed series, with worked examples.",
+    "summary": "Test of whether the trend lines date epidemic waves correctly, and in the same way at every site. LOESS and nine alternative smoothers were compared on simulated series with known waves and checked on observed series, with worked examples. For SARS-CoV-2, the recommended method was later replaced.",
     "dataAsOf": "2026-12-22T14:24:52.856Z",
     "ranAt": "2026-12-22T14:48:20.513Z"
   },

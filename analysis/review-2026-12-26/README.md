@@ -1,6 +1,6 @@
 # Verification of the six published wastewater trend analyses
 
-Reviewed: [LOESS span](../loess-span/README.md), [wave characteristics](../wave-characteristics/README.md), [SARS-CoV-2 waves](../sars-cov-2-waves/README.md), [wave panel](../wave-panel/README.md) with its follow-up on [short waves](../wave-panel/SHORT-WAVES.md), [Bayes panel](../bayes-panel/README.md) and [evolution](../evolution/README.md), as published on `/analysis` on 2026-12-26 (commit f96bd36). Data: snapshot of 2026-12-22. No published page, result, graph or dashboard setting was changed.
+Reviewed: [LOESS span](../loess-span/README.md), [wave characteristics](../wave-characteristics/README.md), [SARS-CoV-2 waves](../sars-cov-2-waves/README.md), [wave panel](../wave-panel/README.md) with its follow-up on [short waves](../wave-panel/SHORT-WAVES.md), [Bayes panel](../bayes-panel/README.md) and [evolution](../evolution/README.md), as published on `/analysis` on 2026-12-26 (commit f96bd36). Data: snapshot of 2026-12-22. The verification changed no published page, result, graph or dashboard setting; the statements that it found to be wrong were corrected afterwards ([list](#statements-that-need-correction)).
 
 ## Summary
 
@@ -26,7 +26,7 @@ Reviewed: [LOESS span](../loess-span/README.md), [wave characteristics](../wave-
 | Evolution | The winner is more accurate than the REML spline and is proposed for finding SARS-CoV-2 waves | **Not confirmed.** Its error was 17–35% higher in four of ten independent simulations and 6–18% lower in six |
 | Evolution | The winner blurs differences in timing between sites | Holds |
 
-**Conclusions.** The published numbers can be reproduced, and the present recommendations are supported: the 196-day LOESS for influenza and RSV, and the REML spline for SARS-CoV-2. The tournament winner should not replace the spline. Two older pages still recommend the 196-day LOESS for SARS-CoV-2, and several smaller statements need correction ([list](#statements-that-need-correction)).
+**Conclusions.** The published numbers can be reproduced, and the present recommendations are supported: the 196-day LOESS for influenza and RSV, and the REML spline for SARS-CoV-2. The tournament winner should not replace the spline. Two older pages still recommended the 196-day LOESS for SARS-CoV-2, and several smaller statements needed correction ([list](#statements-that-need-correction)).
 
 ## Methods
 
@@ -108,6 +108,8 @@ Recalculation of the published exam gave four further results that are not in it
 
 ### Statements that need correction
 
+**Status.** All statements in the table, and the statement on the midpoint of influenza and RSV waves in the wave panel, were corrected on 2026-12-26 on the pages and in the write-ups. No result file was changed. The table quotes the texts as they were before.
+
 The first two concern recommendations. The others change no conclusion.
 
 | Where | Statement | Problem |
@@ -116,7 +118,7 @@ The first two concern recommendations. The others change no conclusion.
 | Evolution, recommendations | "The winner met the criterion and is proposed for finding SARS-CoV-2 waves" | Not supported by independent epidemics. The text should also give the effect of the weight of misleading records |
 | Wave characteristics, page | "Median width of the accepted range 0.75" | Value from before the correction of 2026-12-22; the current value is 0.85 |
 | Wave characteristics, page | The gain came "from better onsets and durations" | Onset and duration are not part of the score. The gain came from detecting the correct waves |
-| LOESS span, README and PEAKS.md | A window of 70–112 d would suit all four viruses | Supported by the clinical comparison only; see Summary |
+| LOESS span, README and PEAKS.md | A window of 70–112 d would suit all four viruses | Supported by the clinical comparison only, and there not for influenza A at single sites (rerun of 2026-12-22: MAD 22.5 d at 70 d, 95% CI of the best window 10–21 d); see Summary |
 | LOESS span, page | The interval to clinical peaks varied "without a steady direction" | It moved later with span for influenza A and earlier for influenza B, as PEAKS.md states |
 | LOESS span, PEAKS.md | Leads of 14–21 d for SARS-CoV-2 in Ottawa [8] | The figure refers to influenza A and is cited in reference 7. "About 3 weeks ahead" rests on it |
 | LOESS span, PLAN.md | No deviation "changed a pre-specified setting" | Deviation 5 changed the primary outcome of the clinical comparison (disclosed in PEAKS.md) |
@@ -143,7 +145,7 @@ The first two concern recommendations. The others change no conclusion.
 1. The REML spline should be kept for SARS-CoV-2 and the 196-day LOESS for influenza and RSV.
 2. The tournament winner should not replace the spline. If it is shown for trial, its waves should not be used to compare sites.
 3. If information beyond a single trend is wanted, the average of two Bayesian models is the best candidate for a further test, planned in advance on independent epidemics.
-4. The two older pages should state that the recommendation for SARS-CoV-2 has changed, and the statements listed above should be corrected.
+4. The two older pages should state that the recommendation for SARS-CoV-2 has changed, and the statements listed above should be corrected (done on 2026-12-26).
 5. Future comparisons should include at least one set of epidemics that is not derived from the data used for tuning.
 
 ## Reproduction

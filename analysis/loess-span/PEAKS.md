@@ -13,7 +13,7 @@ Status: matching rules were specified on 2026-12-21, before any wastewater peak 
 - **Influenza A, influenza B and RSV.** The defaults (0.2 single site, 0.1 combined) were among the most consistent spans and remained within the 95% CI of the closest span under every assumed lead. Median offsets at the defaults were −10 d for influenza A and B (−7 d for combined influenza A) and +4 d for RSV.
 - **SARS-CoV-2.** At 0.2, no local maximum lay within ±6 weeks of the clinical peak in 59% of single-site pairs. Only spans 0.05–0.1 resolved individual waves. A 70-day window gave the most consistent offset (MAD 14 d single site, 12 d combined).
 
-**Conclusions.** The defaults were adequate for influenza and RSV but not for SARS-CoV-2. A fixed window of 70–112 d would be adequate for all four viruses.
+**Conclusions.** The defaults were adequate for influenza and RSV but not for SARS-CoV-2. In this comparison, fixed windows of 70–112 d gave consistent offsets for all four viruses. This does not show that they predict or date waves best: in the main analysis, prediction error at single sites was lowest at 112–168 d, depending on the virus.
 
 ## Rerun on corrected data (2026-12-22)
 
@@ -30,7 +30,7 @@ The comparison was repeated on the snapshot of 2026-12-22, without averages coun
 | | RSV | 22 | 0.05–0.4 | 14 (7–21) | +2 | 0% |
 | | SARS-CoV-2 | 35 | 0.05 | 33 (18.5 to not defined) | +8 | 49% |
 
-The conclusions for whole-series fits were unchanged: the defaults were adequate for influenza and RSV but not for SARS-CoV-2, for which a 70-day window gave the most consistent offset (MAD 15 d single site, 13 d combined). On 12-month fits, span 0.2 was no longer among the equivalent spans for influenza B at single sites (0.35 and 0.45–1), nor 0.1 for combined RSV (0.15–1).
+The conclusions for whole-series fits were unchanged: the defaults were adequate for influenza and RSV but not for SARS-CoV-2, for which a 70-day window gave the most consistent offset (MAD 15 d single site, 13 d combined). Windows of 70–112 d remained consistent, except at single sites for influenza A, for which the MAD was 22.5 d at 70 d and 19.5 d at 112 d, against 16 d at 365 d (95% CI 10–21). On 12-month fits, span 0.2 was no longer among the equivalent spans for influenza B at single sites (0.35 and 0.45–1), nor 0.1 for combined RSV (0.15–1).
 
 ## Background
 
@@ -46,7 +46,7 @@ Canadian studies reported wastewater signals ranging from about 1 week behind to
 - **Influenza A, Calgary:** strongest correlation with cases 1 week later [6].
 - **Influenza A, Ajax:** 5 d ahead of cases [7].
 - **RSV, Ottawa and Hamilton:** 12 d ahead of the paediatric surge [8].
-- **SARS-CoV-2:** leads of 14–21 d were cited for Ottawa [8].
+- **Influenza A, Ottawa:** 14–21 d ahead of clinical testing, as cited in [7].
 
 The literature therefore provides no site-level reference date. It does indicate that the wastewater–clinical offset should be approximately constant, and within a few weeks of zero.
 
@@ -190,7 +190,7 @@ For single-site influenza A, the MAD at 0.2 and at 1 was 10 and 10.5 d in 2023-2
 - **Influenza and RSV.** The defaults (0.2 single site, 0.1 combined) gave offsets as consistent as any span. Wastewater preceded laboratory positivity by a median 10 d for influenza and followed it by 4 d for RSV.
 - **SARS-CoV-2.** SARS-CoV-2 waves lasted 2–4 months, whereas span 0.2 on a 3–4-year series corresponds to 7–10 months; most waves were therefore merged. Spans 0.05–0.1 or a window of about 70 d resolved them.
 - **12-month fits.** When each fit was restricted to 365 d, spans 0.2–0.3 gave offsets as consistent as any span for influenza B, RSV and SARS-CoV-2, with the influenza A exception explained by two-wave seasons.
-- **Fixed window.** A 70-day window was at least as consistent as the best span for SARS-CoV-2 (MAD 14 d against 16.5 d at single sites; 12 d against 17.5 d combined). Windows of 70–112 d were also consistent for influenza and RSV. This agrees with the main analysis, in which the appropriate smoothing corresponded to a duration. Adoption on the dashboard is a separate decision.
+- **Fixed window.** A 70-day window was at least as consistent as the best span for SARS-CoV-2 (MAD 14 d against 16.5 d at single sites; 12 d against 17.5 d combined). Windows of 70–112 d were also consistent for influenza and RSV (first version; see the rerun for influenza A). This agrees with the main analysis, in which the appropriate smoothing corresponded to a duration. Adoption on the dashboard is a separate decision.
 
 ## Limitations
 

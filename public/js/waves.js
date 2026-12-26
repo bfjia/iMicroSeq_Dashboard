@@ -14,7 +14,7 @@ const MAX_GAP = 21; // ...or to a gap between samples longer than this
 const dayNo = (d) => Date.parse(d) / DAY;
 const isoDay = (n) => new Date(n * DAY).toISOString().slice(0, 10);
 
-function quantile(a, p) {
+export function quantile(a, p) {
   const s = [...a].sort((u, v) => u - v), i = (s.length - 1) * p, lo = Math.floor(i);
   return s[lo] + (s[Math.min(lo + 1, s.length - 1)] - s[lo]) * (i - lo);
 }
@@ -84,7 +84,7 @@ export function windowTrend(rows, series, how = WAVE_WINDOW) {
 // ─── Waves ───────────────────────────────────────────────────────────────────
 
 // Peaks of a daily curve f: at least 2-fold above the troughs on both sides and 10% of the highest point -> [index].
-function peaksOf(f) {
+export function peaksOf(f, fold = FOLD, minHeight = MIN_HEIGHT) {
   const n = f.length;
   const top = f.reduce((a, b) => Math.max(a, b), 0);
   const eps = 0.01 * top; // keeps folds finite where the curve touches 0
@@ -92,11 +92,11 @@ function peaksOf(f) {
   for (let i = 1; top > 0 && i < n - 1;) {
     let j = i;
     while (j + 1 < n && f[j + 1] === f[i]) j++;
-    if (f[i] > f[i - 1] && j < n - 1 && f[i] > f[j + 1] && f[i] >= MIN_HEIGHT * top) {
+    if (f[i] > f[i - 1] && j < n - 1 && f[i] > f[j + 1] && f[i] >= minHeight * top) {
       let lo = f[i], hi = f[i];
       for (let k = i - 1; k >= 0 && f[k] <= f[i]; k--) lo = Math.min(lo, f[k]);
       for (let k = j + 1; k < n && f[k] <= f[i]; k++) hi = Math.min(hi, f[k]);
-      if (f[i] + eps >= FOLD * (Math.max(lo, hi) + eps)) out.push((i + j) >> 1);
+      if (f[i] + eps >= fold * (Math.max(lo, hi) + eps)) out.push((i + j) >> 1);
     }
     i = j + 1;
   }
@@ -104,7 +104,7 @@ function peaksOf(f) {
 }
 
 // Enough samples around day d to date a peak?
-function covered(x, d) {
+export function covered(x, d) {
   if (d - x[0] < EDGE_DAYS || x[x.length - 1] - d < EDGE_DAYS) return false;
   return !x.some((t, i) => i && t - x[i - 1] > MAX_GAP && t > d - EDGE_DAYS && x[i - 1] < d + EDGE_DAYS);
 }
@@ -125,7 +125,7 @@ export function wavePeaks(series, how = WAVE_WINDOW) {
 // ─── Penalized spline (Whittaker smoother), penalty chosen per series by REML ─────────────────
 
 // Daily curve minimising sum w (z - f)^2 + lambda x sum (second differences of f)^2. x: days from 0; m: number of days.
-function whittaker(x, z, w, m, lambda) {
+export function whittaker(x, z, w, m, lambda) {
   const a0 = new Float64Array(m), a1 = new Float64Array(m), a2 = new Float64Array(m), b = new Float64Array(m);
   let zwz = 0;
   x.forEach((k, i) => { a0[k] += w[i]; b[k] += w[i] * z[i]; zwz += w[i] * z[i] * z[i]; });

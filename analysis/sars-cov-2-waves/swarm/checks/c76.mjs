@@ -16,7 +16,7 @@ globalThis.FOLD = (curve, x0, peak) => {
   return (f[p] + eps) / (Math.max(lo, hi) + eps);
 };
 
-const base = 'file:///' + B + 'sars/';
+const base = 'file:///' + B + '../sars-cov-2-waves/';
 let src = readFileSync(B + '../sars-cov-2-waves/world.mjs', 'utf8');
 src = src.replace(/from '(\.[^']+)'/g, (m, spec) => `from '${new URL(spec, base).href}'`);
 src = src.replace('import.meta.dirname', JSON.stringify(B + '../sars-cov-2-waves'));

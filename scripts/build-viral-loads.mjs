@@ -6,13 +6,16 @@
 //   site/<id>.json        per target, per date: raw values and PMMoV ratios (see pairPmmov)
 //   city/<id>.json        per target, per date: [n, sum, sumsq] of raw values and of ratios
 //   province/<id>.json    same, for the whole province
+//   peers.json            per site with enough SARS-CoV-2 data: the other sites its second peak method uses (beta page)
 // The build fails (exit 1, previous output left in place) if fewer/more rows arrive than the API reported.
 import { mkdir, writeFile, rm, rename } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { trimBrackets, isNull, viralOrganism, viralValue, addStat, slug, BLANK, blankName } from '../public/js/rules.js';
-import { API_DIRECT, VIRAL_ASSAY, PMMOV, DATE_FIELD } from '../public/js/config.js';
+import { API_DIRECT, VIRAL_ASSAY, PMMOV, SARS2, DATE_FIELD } from '../public/js/config.js';
+import { ALL, siteSeries, bestUnit } from '../public/js/viral.js';
+import { votePeers } from '../public/js/vote.js';
 
 const OUT = fileURLToPath(new URL('../public/data/viral/', import.meta.url));
 const PAGE = 1000; // 5,000-row sorted pages time out upstream
@@ -208,6 +211,18 @@ function rollInto(stats, siteSeries) {
   }
 }
 
+// Other sites for the second peak method of the beta page, chosen as in the evolution analysis (named sites only).
+// Chosen here because the browser would have to load every site of the province.
+export function peersFile(index, files) {
+  const sites = index.p.filter((p) => p.n !== 'Not Applicable')
+    .flatMap((p) => p.c.flatMap((c) => c.s.map((s) => ({ ...s, province: p.n }))))
+    .filter((s) => s.n !== BLANK && !/ultrapure/i.test(s.n) && s.t[SARS2]);
+  return votePeers(sites.map((s) => {
+    const file = files.get(`site/${s.id}.json`);
+    return { id: s.id, province: s.province, rows: siteSeries(file, SARS2, ALL, bestUnit(file, SARS2, ALL), false) };
+  }));
+}
+
 // -> { files: Map(relPath -> object), index }
 export function buildOutput(store, meta) {
   pairPmmov(store);
@@ -253,6 +268,7 @@ export function buildOutput(store, meta) {
   }
   const index = { generatedAt: meta.generatedAt, records: meta.records, p: provinces, lookup };
   files.set('index.json', index);
+  files.set('peers.json', peersFile(index, files));
   // Tiny file for the footer date and the QA panel.
   const top = (obj, n) => Object.entries(obj).sort((a, b) => b[1] - a[1]).slice(0, n);
   const qa = meta.qa && { ...meta.qa, textValues: top(meta.qa.textValues, 15), units: top(meta.qa.units, 20) };

@@ -4,7 +4,7 @@
 import { PALETTE, SOURCE_URL } from './config.js';
 import { embed, dataTable } from './charts.js';
 import { define, glossaryList, howTo } from './glossary.js';
-import { num, pct, range, esc, section, text, table } from './analysis-wave-characteristics.js';
+import { num, pct, range, esc, section, text, table, REVIEW, reviewLink } from './analysis-wave-characteristics.js';
 
 const INK = '#52514e', BEST = 'm59', SPARSE = 'm66';
 
@@ -114,7 +114,8 @@ export function markup(R, entry) {
     '<strong>Objective.</strong> To determine whether SARS-CoV-2 requires its own method, and whether the smoother, the definition of a wave or the use of data from neighbouring sites matters most.',
     `<strong>Methods.</strong> Regions of sites with known waves were simulated at the real sampling dates. A total of ${N.tested} methods were tuned on one group of sites and screened on a second. The ${N.kept} that improved on a LOESS retuned for SARS-CoV-2 were scored at ${R.sites} further sites (${R.simulations.toLocaleString('en-CA')} simulated series) against five pre-specified criteria, which included the preservation of real timing differences between sites.`,
     `<strong>Results.</strong> No method that used a single site met the criteria; the best reduced wave timing error by ${pct(1 - one.vsCurrent.est)}. ${nWaves(N.met.length).replace(/^./, (c) => c.toUpperCase())} methods that borrowed information from neighbouring sites met all five. The best, a spline fitted to the site and its time-aligned neighbours, reduced error by ${pct(1 - B.vsCurrent.est)} (ratio ${num(B.vsCurrent.est, 2)}, 95% CI ${range(B.vsCurrent.ci)}) and raised sensitivity from ${pct(cur.sens)} to ${pct(B.sens)}. The gain depended on sites sharing their waves: at the degree of sharing observed in real series it was about ${pct(1 - T.ratio)}, and at the lower limit of the 95% CI of that estimate about ${pct(1 - T.ratioWorst)}. Agreement with clinical peaks did not improve measurably.`,
-    '<strong>Conclusions.</strong> A specific method for SARS-CoV-2 is not supported at present. Information from neighbouring sites helped more than a different smoother or wave definition, but at the degree of sharing observed in real series the gain fell short of the required 10%. The 196-day LOESS remains recommended, with the aligned spline as a sensitivity analysis. The dashboard was not changed.')}
+    '<strong>Conclusions.</strong> A specific method for SARS-CoV-2 is not supported at present. Information from neighbouring sites helped more than a different smoother or wave definition, but at the degree of sharing observed in real series the gain fell short of the required 10%. The 196-day LOESS remains recommended, with the aligned spline as a sensitivity analysis. The dashboard was not changed.',
+    `<strong>Update (${REVIEW.date}).</strong> The 196-day LOESS is no longer recommended for SARS-CoV-2. A <a href="?a=wave-panel">later analysis</a> simulated waves as short and as close together as that of winter 2021–22. It showed that this LOESS misses real waves of that kind and proposed a REML spline, which also uses one site at a time. In a ${reviewLink('verification')} on independently simulated epidemics, the spline had ${REVIEW.spline[0]}–${REVIEW.spline[1]}% lower error than the LOESS.`)}
     <div class="hero-cards analysis-tiles">
       ${tile('Wave timing error', `${num(B.score)} d`, `per true wave with aligned neighbours, against ${num(cur.score)} d for the current method and 21 d if no wave were detected.`)}
       ${tile('True waves detected', pct(B.sens), `against ${pct(cur.sens)} for the current method; ${pct(B.ppv)} of detected waves were real (${pct(cur.ppv)}).`)}
@@ -173,7 +174,7 @@ export function markup(R, entry) {
     '<strong>Dependence between sites.</strong> Methods that use neighbours make the results of nearby sites more alike. Sites can then no longer be treated as independent observations.',
   ]))}
   ${section('sc-recommend', 'Recommendations', '', list('ol', [
-    `<strong>SARS-CoV-2.</strong> Waves should be dated with the 196-day LOESS and a prominence of at least ${cur.P}-fold, as for other viruses.`,
+    `<strong>SARS-CoV-2 (updated ${REVIEW.date}).</strong> Waves should be dated with the REML spline (minimum log10 λ of 3, prominence of at least ${cur.P}-fold), not with the 196-day LOESS, as first recommended here. In the recommendations below, the spline takes the place of the current method.`,
     '<strong>Other viruses.</strong> Methods that use neighbours were not tested for influenza and RSV.',
     `<strong>Sensitivity analysis.</strong> The aligned spline (prominence of at least ${B.P}-fold) can be reported beside the current method. Waves found only with the help of neighbours should be marked as such.`,
     '<strong>Dates only.</strong> If the aligned spline is used, wave height should be taken from the site\'s own trend, because the aligned spline partly follows the level of its neighbours.',
