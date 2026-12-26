@@ -21,6 +21,7 @@ Reviewed: [LOESS span](../loess-span/README.md), [wave characteristics](../wave-
 | SARS-CoV-2 waves | The gain from aligning neighbouring sites disappears when about one wave in four is not shared | Holds (no gain at 40% not shared in the new simulations) |
 | Wave panel | A REML spline should replace the 196-day LOESS for SARS-CoV-2 | Holds, and more strongly than published: 6–36% lower error in ten independent simulations |
 | Wave panel | The winter 2021–22 wave missed by the LOESS was most probably real | Holds |
+| Wave panel | For influenza and RSV, the midpoint of a wave is a more accurate date than its peak in simulations; for SARS-CoV-2, the peak is better | First part **not confirmed** (ratio of errors 1.02, 95% CI 0.99 to 1.07; published 0.71). Second part holds |
 | Bayes panel | Bayesian methods give a small, consistent gain, below the 10% required | Holds for the neighbour model. The average of two models did better than published (1–24% lower error) |
 | Evolution | The winner is more accurate than the REML spline and is proposed for finding SARS-CoV-2 waves | **Not confirmed.** Its error was 17–35% higher in four of ten independent simulations and 6–18% lower in six |
 | Evolution | The winner blurs differences in timing between sites | Holds |
@@ -32,7 +33,7 @@ Reviewed: [LOESS span](../loess-span/README.md), [wave characteristics](../wave-
 1. **Regeneration.** The published scripts were run in a copy of the repository, so that no published file was overwritten, and every value was compared. For the evolution analysis, the 200 agents' programs were not scored again in full. Its statistics were recalculated from the stored score of each series ([evolution.mjs](evolution.mjs)), one exam series in 13 was analysed again by all five methods, and one-twentieth of the exam series was simulated again from its random seed ([replay.mjs](replay.mjs)).
 2. **Second implementation** ([own.mjs](own.mjs), [code.mjs](code.mjs)). LOESS, the REML spline, the wave definition and the score (GOSPA) were rewritten with other algorithms, because regenerating a result does not reveal an error in the code that produced it.
 3. **Independent simulation, SARS-CoV-2** ([independent.mjs](independent.mjs)). All published simulations are built from curves fitted to the observed data or from idealized waves, and the methods were tuned on them. Here, epidemics came from a transmission model with successive variants and waning immunity. Noise was taken from observed series: either the residuals from a trend, or the variation of pepper mild mottle virus (PMMoV), which is always present in human stool and has no epidemics. Five scenes combined two wave frequencies (usual, dense), the two types of noise, and 10% or 40% of variants not shared between sites. All was repeated with a second set of epidemics, which gave ten runs of 378–756 series each.
-4. **Independent simulation, influenza and RSV** ([seasonal.mjs](seasonal.mjs)). One epidemic was simulated per winter, with a second in one winter of five, at the sampling dates and with the noise of 190 observed series, five times each (2,972 true waves).
+4. **Independent simulation, influenza and RSV** ([seasonal.mjs](seasonal.mjs)). One epidemic was simulated per winter, with a second in one winter of five, at the sampling dates and with the noise of 190 observed series, five times each (2,972 true waves). The errors of peak date and midpoint were compared on these epidemics and on those of step 3 ([midpoint.mjs](midpoint.mjs)).
 5. **Realism** ([realism.mjs](realism.mjs)). Waves per year and variability were compared between simulated and observed series.
 6. **Winter 2021–22** ([winter.mjs](winter.mjs)). Series with and without this wave were simulated with measured noise in place of the formula used in the wave panel.
 7. **Plants sampled twice** ([plants.mjs](plants.mjs)). At four Toronto plants, two programmes measured SARS-CoV-2 with their own samples over a total of 8.5 years. A wave present in both series is unlikely to be noise. Methods that use neighbouring sites were left out, because shared neighbours alone make two series agree.
@@ -69,6 +70,8 @@ Ratio of wave timing error to that of the 196-day LOESS, independent epidemics:
 | LOESS, 112 d | 1.12 (1.07–1.17) | 1.02 (0.97–1.06) | 1.08 (1.04–1.13) | 1.07 (1.04–1.10) |
 
 The 196-day LOESS had the lowest or nearly the lowest error for each virus. This supports the published recommendation, and the use of the REML spline for SARS-CoV-2 only.
+
+**Midpoint and peak date.** The wave panel reported a smaller error for the midpoint of influenza and RSV waves (SD 8.4 d against 11.9 d). With independent epidemics, the two were equally accurate (12.6 d and 12.3 d; ratio 1.02, 95% CI 0.99 to 1.07). The published simulations probably favoured the midpoint through the shape of their waves; the panel itself found no clear advantage in observed series. For SARS-CoV-2, the midpoint was worse (ratio 1.36–1.63), as published. Peak date therefore remains the better primary outcome for all four viruses, as first recommended.
 
 ### SARS-CoV-2
 
@@ -149,6 +152,7 @@ The first two concern recommendations. The others change no conclusion.
 node analysis/review-2026-12-26/code.mjs         # second implementation against the published code
 node analysis/review-2026-12-26/independent.mjs  # about 5 minutes: independent.json (FIRST=3: independent-3.json)
 node analysis/review-2026-12-26/seasonal.mjs     # seconds: seasonal.json
+node analysis/review-2026-12-26/midpoint.mjs     # seconds: midpoint.json
 node analysis/review-2026-12-26/realism.mjs      # comparison of simulated with observed series
 node analysis/review-2026-12-26/winter.mjs       # winter 2021-22
 node analysis/review-2026-12-26/plants.mjs       # seconds: plants sampled by two programmes
