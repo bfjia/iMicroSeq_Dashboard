@@ -168,3 +168,7 @@ analysis/wave-panel/parts/
 
 # Bayes panel: parts of the data, written by analysis/bayes-panel/make.mjs
 analysis/bayes-panel/parts/
+
+# Evolution tournament: simulated series written by analysis/evolution/arena.mjs, and the agents' attempts (kept in answers.json)
+analysis/evolution/arena/
+analysis/evolution/entries/

@@ -76,6 +76,9 @@ export const TERMS = [
   ['Posterior draw', /\bdraws\b/i, 'One possible true curve that is consistent with both the samples and the prior. Many are generated at random. The share of them that contains a wave is the probability of that wave.'],
   ['Growth rate', /\bgrowth rates?\b/i, 'How fast the viral load rises or falls. During an epidemic wave it usually stays similar for some weeks and then changes.'],
   ['Calibration', /\bcalibrat(?:ion|ed)\b/i, 'Agreement between stated probabilities and reality. If a method is well calibrated, 70% of the waves to which it gives a probability of 70% are real.'],
+  ['Vote among methods', /\bvotes? among several methods\b|\bdecides by vote\b/i, 'Several methods, or the same method on altered copies of the data, each propose wave dates. A wave is reported only where enough of them agree.'],
+  ['Misleading record', /\bmisleading (?:test )?records?\b/i, 'A simulated series made on purpose to deceive a method, for example with a dilution that splits one wave into two. The true waves are known.'],
+  ['Practice results', /\bpractice (?:series|results)\b/i, 'Results on simulated series that the agents could use to test their methods during development. They are usually too good, because a method can be fitted to the chance features of these series.'],
   ['90% interval', /\b90% intervals?\b/, 'A range of dates that should contain the true peak date in 90 of 100 cases.'],
 ];
 
