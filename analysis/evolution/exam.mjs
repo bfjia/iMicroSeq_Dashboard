@@ -46,7 +46,7 @@ async function runAll() {
   for (const [name, jobs, keep] of [['exam', [...key, ...more, ...old], false], ['forged', [...key, ...more, ...old], false], ['distance', key, false], ['dense', key, false], ['real', key, true]]) for (let i = 0; i < jobs.length; i += 6) {
     const f = join(ARENA, `rows-${name}-${i / 6}.json`);
     if (existsSync(f)) continue;
-    const R = await run(join(ARENA, `${name}.json`), jobs.slice(i, i + 6).map((j) => ({ ...j, keep: keep || name === 'exam' && key.includes(j), lag: key.includes(j) })), { children: 20, limit: 1500e3 });
+    const R = await run(join(ARENA, `${name}.json`), jobs.slice(i, i + 6).map((j) => ({ ...j, keep: keep || name === 'exam' && key.includes(j), lag: key.includes(j) })), { children: 12, limit: 2400e3 });
     writeFileSync(f, JSON.stringify(R.map(({ ms, ...r }) => ({ ...r, ms: Math.round(10 * ms) / 10 }))));
     console.log(name, jobs.slice(i, i + 6).map((j) => j.id).join(' '));
   }
