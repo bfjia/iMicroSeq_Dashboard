@@ -6,6 +6,7 @@ import {
   COMPARE_MAX_SITES, WAVE_WINDOW, WAVE_WINDOW_MIN, WAVE_WINDOW_MAX,
 } from './config.js';
 import { windowTrend, wavePeaks, parseWindow, smoothing, SPLINE, EDGE_DAYS } from './waves.js';
+import { voteWaves, canVote } from './vote.js';
 import { meanSem, mergeStat, trimBrackets, viralOrganism, BLANK, blankName } from './rules.js';
 import { gql, and, or, isIn, dateRange } from './api.js';
 import {
@@ -435,9 +436,11 @@ export function viralSpec(rows, { unit, yTitle, showLine, log, single, norm, nar
 }
 
 // Beta graph (beta.html): viralSpec's chart plus the days too recent to date a peak (shaded), the dashboard's own
-// trend to compare with (rows' valueOld, dashed) and a diamond per wave peak (hollow: not sure).
+// trend to compare with (rows' valueOld, dashed), a diamond per wave peak (hollow: not sure) and a triangle under the
+// line per peak of the second method (votes: [{ date, height, text }]).
 export const OLD_TREND = 'Dashboard trend today';
-export function betaSpec(spec, { peaks, recent, old }) {
+const VOTE_COLOR = '#b45309';
+export function betaSpec(spec, { peaks, recent, old, votes = [] }) {
   const [, , trend] = spec.layer;
   const { x, y } = trend.encoding;
   const hover = spec.layer.pop();
@@ -474,6 +477,15 @@ export function betaSpec(spec, { peaks, recent, old }) {
       { data: { values: peaks }, mark: { type: 'text', dy: -16, fontSize: 12, fontWeight: 600, color: '#1f2933' }, encoding: { ...at, text: { field: 'text' } } },
     );
   }
+  if (votes.length) {
+    const at = { x, y: { ...y, field: 'height' } }, data = { values: votes };
+    const text = { type: 'text', dy: 34, fontSize: 12, fontWeight: 600, color: VOTE_COLOR };
+    spec.layer.push(
+      { data, mark: { type: 'point', shape: 'triangle-up', size: 130, filled: true, color: VOTE_COLOR, stroke: '#ffffff', strokeWidth: 1, opacity: 1, yOffset: 16 }, encoding: at },
+      { data, mark: { ...text, stroke: '#ffffff', strokeWidth: 3, strokeOpacity: 0.85 }, encoding: { ...at, text: { field: 'text' } } },
+      { data, mark: text, encoding: { ...at, text: { field: 'text' } } },
+    );
+  }
   spec.layer.push(hover);
   return spec;
 }
@@ -507,9 +519,13 @@ export const SPLINE_NOTE = 'For SARS-CoV-2, how smooth the trend is depends on t
 const betaNote = (how) => `
   The solid gray line is the trend. ${how === SPLINE ? SPLINE_NOTE : `Each point on it is worked out from the samples in the ${how} days around it, and the closest samples count most. The number of days is the same for every site. SARS-CoV-2 uses a different method.`}<br>
   It is fitted on a log scale, so one very high value can't pull it up. This also makes it run below the average of the points.<br>
-  <span id="viral-peak-note"></span>`;
+  <span id="viral-peak-note"></span><span id="viral-vote-note"></span>`;
 export const SPLINE_PEAKS = 'In tests, up to one in four marked peaks was false, and waves less than about three months apart were often missed.';
 const peakNote = (how) => `◆ marks the peak of a wave: at least double the level before and after it. ${how === SPLINE ? SPLINE_PEAKS : '◇ is a less certain peak, which a second method did not find.'} Peaks are not marked in the first or last ${EDGE_DAYS} days of data (the most recent are shaded) or near gaps in sampling: there is too little data to date them.`;
+// Second method on trial (vote.js), SARS-CoV-2 at one site. Accuracy: analysis/review-2026-12-26 (10 new simulations).
+const VOTE_NOTE = '▲ marks peaks from a second method we are trying out. It lets many slightly different trend lines vote, and also looks at up to eight other sites in the same province. In ten later tests on computer-simulated outbreaks it was more accurate than ◆ in six and less accurate in four, so we don\'t know yet which is better. Other sites can pull its dates, so don\'t use ▲ to compare when a wave reached different places.';
+const VOTE_SHORT = 'The second method (▲) needs at least a year of data and 60 sampling dates, which this selection doesn\'t have.';
+const VOTE_FAILED = 'The second method (▲) could not be shown: its data did not load.';
 const NO_PEAK_NOTE = 'Peaks are only marked for a single site. This method has not been tested on several sites combined.';
 
 function markup(beta) {
@@ -540,7 +556,7 @@ function markup(beta) {
         <p class="viral-range-note" id="viral-range-note" role="status" hidden></p>
         <div class="viral-chart-toggles">
           ${toggle('viral-show-line', 'Show line between points', false)}
-          ${beta ? toggle('viral-peaks', 'Mark wave peaks', true) + toggle('viral-old', 'Show the dashboard\'s trend too', false)
+          ${beta ? toggle('viral-peaks', 'Mark wave peaks', true) + toggle('viral-vote', 'Mark peaks from the second method (▲)', true) + toggle('viral-old', 'Show the dashboard\'s trend too', false)
             : toggle('viral-loess-full-series', 'Full-series LOESS', false)}
           ${toggle('viral-log', 'Log scale', false)}
           ${beta ? windowField('viral') : `<label class="viral-span-field"><span>LOESS span</span>
@@ -625,6 +641,12 @@ export function initViral(rootEl, { beta = false } = {}) {
     return files.get(p);
   };
 
+  // Beta, SARS-CoV-2: series of the other sites the second peak method uses, by site id (peers.json, scheduled build).
+  async function getPeers(site) {
+    const ids = (await getFile('peers'))[site] ?? [];
+    return (await Promise.all(ids.map((id) => getFile(`site/${id}`)))).map((f) => siteSeries(f, SARS2, ALL, bestUnit(f, SARS2, ALL), false));
+  }
+
   function notice(text) {
     const el = $('viral-notice');
     el.hidden = !text;
@@ -646,8 +668,12 @@ export function initViral(rootEl, { beta = false } = {}) {
     chartEl.classList.add('viral-busy');
     let file;
     let keys;
+    let peers; // null: not loaded
+    const voting = beta && r.single && r.sel.organism === SARS2;
+    const vote = voting && $('viral-vote').checked;
+    if (beta) $('viral-vote').parentElement.style.display = voting ? '' : 'none';
     try {
-      [file, keys] = await Promise.all([getFile(r.file), linkKeys]);
+      [file, keys, peers] = await Promise.all([getFile(r.file), linkKeys, vote ? getPeers(r.sel.site).catch((err) => { console.error(err); return null; }) : null]);
       // Let the browser paint the faded chart before the (blocking) redraw.
       await new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
     } catch (err) {
@@ -739,10 +765,13 @@ export function initViral(rootEl, { beta = false } = {}) {
         const last = dates[dates.length - 1];
         const edge = new Date(Date.parse(last) - EDGE_DAYS * DAY).toISOString().slice(0, 10);
         const marks = r.single && $('viral-peaks').checked;
+        const inView = (list) => list.filter((p) => p.date >= from && p.date <= to).map((p) => ({ ...p, text: dayText(p.date) }));
+        $('viral-vote-note').innerHTML = vote ? `<br>${!peers ? VOTE_FAILED : canVote(series) ? VOTE_NOTE : VOTE_SHORT}` : '';
         betaSpec(spec, {
           old,
-          peaks: marks ? wavePeaks(series, how).filter((p) => p.date >= from && p.date <= to).map((p) => ({ ...p, text: dayText(p.date) })) : [],
-          recent: marks && to > edge ? { from: edge > from ? edge : from, to: last < to ? last : to } : null,
+          peaks: marks ? inView(wavePeaks(series, how)) : [],
+          votes: vote && peers ? inView(voteWaves(series, peers)) : [],
+          recent: (marks || vote) && to > edge ? { from: edge > from ? edge : from, to: last < to ? last : to } : null,
         });
       }
       try {
@@ -818,7 +847,7 @@ export function initViral(rootEl, { beta = false } = {}) {
       update();
     }));
     $('viral-show-line').addEventListener('change', update);
-    for (const id of beta ? ['viral-peaks', 'viral-old'] : ['viral-loess-full-series']) $(id).addEventListener('change', update);
+    for (const id of beta ? ['viral-peaks', 'viral-vote', 'viral-old'] : ['viral-loess-full-series']) $(id).addEventListener('change', update);
     $('viral-log').addEventListener('change', (e) => { st.log = e.target.checked; update(); });
     // 'change' fires on Enter or leaving the box, not on every keystroke. Not a number: back to the current span.
     if (beta) $('viral-window').addEventListener('change', (e) => { st.window = parseWindow(e.target.value, WAVE_WINDOW_MIN, WAVE_WINDOW_MAX) ?? st.window; update(); });
