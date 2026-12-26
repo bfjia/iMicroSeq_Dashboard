@@ -1,5 +1,12 @@
 [
   {
+    "id": "variant-takeovers",
+    "title": "Clinical variant takeovers as an external check on SARS-CoV-2 wave detection in wastewater",
+    "summary": "Waves detected in wastewater were labelled with the SARS-CoV-2 variant dominant at their peak, and tested against the dates on which each variant took over in clinical sequencing. Two wave-detection methods were compared on how often a takeover separated neighbouring waves.",
+    "dataAsOf": "2026-12-22T14:24:52.856Z",
+    "ranAt": "2026-12-26T21:09:40.530Z"
+  },
+  {
     "id": "evolution",
     "title": "Evolution of wave finders for SARS-CoV-2 in wastewater: a tournament of 200 AI agents",
     "summary": "Automated agents invented, combined and altered their own methods for finding SARS-CoV-2 waves in four rounds, while others made misleading test records. The winner was compared with the current method on unseen data.",

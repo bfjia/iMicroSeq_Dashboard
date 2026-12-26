@@ -80,6 +80,13 @@ export const TERMS = [
   ['Misleading record', /\bmisleading (?:test )?records?\b/i, 'A simulated series made on purpose to deceive a method, for example with a dilution that splits one wave into two. The true waves are known.'],
   ['Practice results', /\bpractice (?:series|results)\b/i, 'Results on simulated series that the agents could use to test their methods during development. They are usually too good, because a method can be fitted to the chance features of these series.'],
   ['90% interval', /\b90% intervals?\b/, 'A range of dates that should contain the true peak date in 90 of 100 cases.'],
+  ['Lineage', /\blineages?\b/i, 'A branch of the SARS-CoV-2 family tree, named under the Pango system (BA.1, XBB.1.5 and so on). Viruses in one lineage share the mutations that define it. A lineage group collects a lineage with the descendants that have no name of their own.'],
+  ['Takeover', /\btakeovers?\b/i, 'The point at which a new lineage has replaced the one before it: here, the week in which it first accounted for half of the clinical genomes sequenced in a province, having been below a quarter.'],
+  ['Clinical sequencing', /\bclinical (?:genome )?sequencing\b|\bclinical genomes?\b/i, 'Reading the genetic code of the virus from a sample of positive patient specimens, so as to tell which lineages are circulating. How many specimens are sequenced depends on laboratory capacity, so the counts show shares, not how many people were infected.'],
+  ['Dominant lineage', /\bdominant lineage\b/i, 'The lineage group holding the largest share of the clinical genomes sequenced in that week and province. The largest share need not be more than half.'],
+  ['Plurality', /\bplurality\b/i, 'The largest share, which need not be more than half. A majority is more than half.'],
+  ['Percentage point', /\bpercentage points?\b/, 'The plain difference between two percentages. A rise from 20% to 30% is 10 percentage points, although it is a rise of 50% in relative terms.'],
+  ['Sign test', /\bsign tests?\b/i, 'A test that counts only the direction of a difference in each group, not its size. With a handful of groups it can detect only large and consistent differences.'],
 ];
 
 const HOW = 'Terms with a dotted underline have a short definition: point at the term, tap it, or reach it with the Tab key.';
