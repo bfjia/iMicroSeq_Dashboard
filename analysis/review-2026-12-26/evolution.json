@@ -1,0 +1,348 @@
+{
+ "errors": {
+  "reml": {
+   "all": 20.74,
+   "three": 17.99,
+   "ordinary": 18.41,
+   "close": 17.21,
+   "regional": 18.36,
+   "forged": 28.99
+  },
+  "loess": {
+   "all": 19.78,
+   "three": 19.42,
+   "ordinary": 19.27,
+   "close": 20.42,
+   "regional": 18.58,
+   "forged": 20.86
+  },
+  "near": {
+   "all": 19.36,
+   "three": 17.18,
+   "ordinary": 18.02,
+   "close": 16.55,
+   "regional": 16.97,
+   "forged": 25.88
+  },
+  "T148": {
+   "all": 18.21,
+   "three": 16.66,
+   "ordinary": 18.24,
+   "close": 16.38,
+   "regional": 15.36,
+   "forged": 22.86
+  },
+  "own": {
+   "all": 19.79,
+   "three": 17.49,
+   "ordinary": 18.24,
+   "close": 16.38,
+   "regional": 17.84,
+   "forged": 26.69
+  },
+  "nothing": {
+   "all": 21,
+   "three": 21,
+   "ordinary": 21,
+   "close": 21,
+   "regional": 21,
+   "forged": 21
+  }
+ },
+ "ratios": {
+  "T148 / reml": {
+   "four groups": {
+    "est": 0.8779,
+    "ci": [
+     0.8677,
+     0.8878
+    ]
+   },
+   "without misleading records": {
+    "est": 0.9259,
+    "ci": [
+     0.9137,
+     0.9378
+    ]
+   },
+   "ordinary": {
+    "est": 0.9911,
+    "ci": [
+     0.9728,
+     1.012
+    ]
+   },
+   "forged": {
+    "est": 0.7887,
+    "ci": [
+     0.7683,
+     0.8092
+    ]
+   }
+  },
+  "own / reml": {
+   "four groups": {
+    "est": 0.9541,
+    "ci": [
+     0.9468,
+     0.9621
+    ]
+   },
+   "without misleading records": {
+    "est": 0.9719,
+    "ci": [
+     0.9621,
+     0.9822
+    ]
+   },
+   "ordinary": {
+    "est": 0.9911,
+    "ci": [
+     0.9728,
+     1.012
+    ]
+   },
+   "forged": {
+    "est": 0.9209,
+    "ci": [
+     0.9076,
+     0.9334
+    ]
+   }
+  },
+  "T148 / loess": {
+   "four groups": {
+    "est": 0.9205,
+    "ci": [
+     0.9078,
+     0.9336
+    ]
+   },
+   "without misleading records": {
+    "est": 0.8577,
+    "ci": [
+     0.8451,
+     0.871
+    ]
+   },
+   "ordinary": {
+    "est": 0.9468,
+    "ci": [
+     0.9256,
+     0.9686
+    ]
+   },
+   "forged": {
+    "est": 1.096,
+    "ci": [
+     1.06,
+     1.137
+    ]
+   }
+  },
+  "own / loess": {
+   "four groups": {
+    "est": 1,
+    "ci": [
+     0.9865,
+     1.014
+    ]
+   },
+   "without misleading records": {
+    "est": 0.9004,
+    "ci": [
+     0.8854,
+     0.9157
+    ]
+   },
+   "ordinary": {
+    "est": 0.9468,
+    "ci": [
+     0.9256,
+     0.9686
+    ]
+   },
+   "forged": {
+    "est": 1.28,
+    "ci": [
+     1.235,
+     1.329
+    ]
+   }
+  },
+  "T148 / near": {
+   "four groups": {
+    "est": 0.9408,
+    "ci": [
+     0.9329,
+     0.9488
+    ]
+   },
+   "without misleading records": {
+    "est": 0.9698,
+    "ci": [
+     0.9595,
+     0.9798
+    ]
+   },
+   "ordinary": {
+    "est": 1.012,
+    "ci": [
+     0.9983,
+     1.028
+    ]
+   },
+   "forged": {
+    "est": 0.8831,
+    "ci": [
+     0.8689,
+     0.8976
+    ]
+   }
+  },
+  "near / reml": {
+   "four groups": {
+    "est": 0.9332,
+    "ci": [
+     0.9241,
+     0.9423
+    ]
+   },
+   "without misleading records": {
+    "est": 0.9547,
+    "ci": [
+     0.9454,
+     0.9638
+    ]
+   },
+   "ordinary": {
+    "est": 0.9789,
+    "ci": [
+     0.9607,
+     0.9991
+    ]
+   },
+   "forged": {
+    "est": 0.893,
+    "ci": [
+     0.875,
+     0.911
+    ]
+   }
+  },
+  "loess / reml": {
+   "four groups": {
+    "est": 0.9538,
+    "ci": [
+     0.9385,
+     0.9702
+    ]
+   },
+   "without misleading records": {
+    "est": 1.079,
+    "ci": [
+     1.058,
+     1.1
+    ]
+   },
+   "ordinary": {
+    "est": 1.047,
+    "ci": [
+     1.016,
+     1.08
+    ]
+   },
+   "forged": {
+    "est": 0.7197,
+    "ci": [
+     0.6877,
+     0.7519
+    ]
+   }
+  }
+ },
+ "provinces": {
+  "T148 / reml": {
+   "four groups": [
+    0.8633,
+    0.8828
+   ],
+   "without misleading records": [
+    0.9172,
+    0.937
+   ],
+   "regional": [
+    0.8262,
+    0.8439
+   ]
+  },
+  "near / reml": {
+   "four groups": [
+    0.9177,
+    0.9388
+   ],
+   "without misleading records": [
+    0.9493,
+    0.9646
+   ],
+   "regional": [
+    0.9167,
+    0.93
+   ]
+  },
+  "loess / reml": {
+   "four groups": [
+    0.9345,
+    0.9615
+   ],
+   "without misleading records": [
+    1.055,
+    1.111
+   ],
+   "regional": [
+    0.9996,
+    1.025
+   ]
+  }
+ },
+ "weight": {
+  "0": 0.9259,
+  "0.05": 0.9152,
+  "0.1": 0.905,
+  "0.15": 0.8955,
+  "0.2": 0.8865,
+  "0.25": 0.8779
+ },
+ "generators": {
+  "reml": {
+   "n": 40,
+   "worse than nothing": 31,
+   "median, against spline": 36.04,
+   "median, against winner": 26.71
+  },
+  "loess": {
+   "n": 40,
+   "worse than nothing": 20,
+   "median, against spline": 21.77,
+   "median, against winner": 20.25
+  },
+  "near": {
+   "n": 40,
+   "worse than nothing": 24,
+   "median, against spline": 29.72,
+   "median, against winner": 23.36
+  },
+  "T148": {
+   "n": 40,
+   "worse than nothing": 25,
+   "median, against spline": 21.99,
+   "median, against winner": 25.32
+  },
+  "own": {
+   "n": 40,
+   "worse than nothing": 26,
+   "median, against spline": 32.21,
+   "median, against winner": 19.81
+  }
+ }
+}
