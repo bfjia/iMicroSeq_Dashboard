@@ -6,7 +6,7 @@ import { PALETTE, SOURCE_URL } from './config.js';
 import { getJSON } from './viral.js';
 import { embed, dataTable } from './charts.js';
 import { define, glossaryList, howTo } from './glossary.js';
-import { num, signedNum, pct, range, esc, section, text } from './analysis-wave-characteristics.js';
+import { num, signedNum, pct, range, esc, section, text, REVIEW, reviewLink } from './analysis-wave-characteristics.js';
 
 const INK = '#52514e', DASH = 'span:0.2::2', REF = 'logwin:196:0.003:2', REML = 'reml:3:0.02:2', STIFF = 'whit:4.5:0.02:2', WHIT = 'whit:4:0.02:2', SC2 = 'SARS-CoV-2';
 
@@ -49,7 +49,7 @@ export function voteRows(R) {
     kind: `Best spline: error ratio to the published LOESS ${est(best.vsRef)}. Real, but below the required 10%.`,
     dashboard: `Confirmed. All ${voted(R).length} recommended setups had lower error than the dashboard trend.`,
     family: `Majority supported: ${pct(1 - best.vsRef.est)} lower error at best.`,
-    outcome: `Depended on the virus. Error of the midpoint relative to the peak date (ratio of SDs): influenza and RSV ${est(S.ratio)}, SARS-CoV-2 ${est(V.ratio)}.`,
+    outcome: `Depended on the virus. Error of the midpoint relative to the peak date (ratio of SDs): influenza and RSV ${est(S.ratio)}, SARS-CoV-2 ${est(V.ratio)}. On independent epidemics (verification of ${REVIEW.date}), the advantage for influenza and RSV was not confirmed (${num(REVIEW.midpoint[0], 2)}).`,
     scope: `Majority supported. Error with one setup per virus relative to one for all: ${est(R.scope.ratio)}.`,
     compare: `Between the two. Repeatability of site timing: influenza and RSV ${est(T.lag.seasonal[REF])}, SARS-CoV-2 ${est(T.lag[SC2][REF])}.`,
   };
@@ -67,7 +67,7 @@ export function argumentRows(R) {
     { a: 'Splines date onset too early when sampling is weekly.', by: `About ${w.weekly}`, r: `Onset moved by ${signedNum(T.weekly[STIFF].onset.est)} d (best-scoring spline) and ${signedNum(T.weekly[REML].onset.est)} d (REML spline) when dense series were thinned to weekly samples, against ${signedNum(T.weekly[REF].onset.est)} d for the published LOESS.`, v: 'Supported' },
     { a: 'The minimum penalty, not REML itself, gives the REML spline its accuracy.', by: `About ${w.floor}`, r: `With a minimum of log10 λ = 4.5, the penalty was set by the minimum in ${pct(T.floor['4.5'])} of series, and the error (${num(setup(R, 'reml:4.5:0.02:2').error)} d) equalled that of a fixed penalty (${num(setup(R, STIFF).error)} d).`, v: 'Supported' },
     { a: 'The score rewards silence: a method that finds almost nothing scores 21 d.', by: `About ${w.silence}`, r: `An extremely smooth spline that found ${pct(stiff.sens)} of waves scored ${num(stiff.error)} d. For SARS-CoV-2 the best setups scored about ${num(setup(R, STIFF).virus[SC2], 0)} d, close to 21 d. Doubling the penalty for missed and false waves did not change the comparison of the published LOESS with the dashboard trend (ratio ${num(T.cutRatio[84].ref.est, 2)}, against ${num(T.cutRatio[42].ref.est, 2)}).`, v: 'Partly supported' },
-    { a: 'The midpoint of a wave is a better date than its peak.', by: `${R.tally.outcome.all.mid}`, r: `For influenza and RSV, the SD of the error in simulated series was ${num(B.mid.sd)} d for the midpoint and ${num(B.peak.sd)} d for the peak. Between two halves of the observed samples, the advantage was not demonstrated (ratio ${estIn(T.midHalf.seasonal[REF].ratio)}). For SARS-CoV-2 the midpoint was worse in both.`, v: 'Partly supported' },
+    { a: 'The midpoint of a wave is a better date than its peak.', by: `${R.tally.outcome.all.mid}`, r: `For influenza and RSV, the SD of the error in simulated series was ${num(B.mid.sd)} d for the midpoint and ${num(B.peak.sd)} d for the peak. Between two halves of the observed samples, the advantage was not demonstrated (ratio ${estIn(T.midHalf.seasonal[REF].ratio)}). On independent epidemics (verification of ${REVIEW.date}), the midpoint was no more accurate than the peak (ratio ${num(REVIEW.midpoint[0], 2)}, 95% CI ${range(REVIEW.midpoint.slice(1))}). For SARS-CoV-2 the midpoint was worse throughout.`, v: 'Not confirmed' },
     { a: 'Splines should replace LOESS.', by: `${R.tally.family.all.other}`, r: `The best spline had ${pct(1 - setup(R, STIFF).vsRef.est)} lower error than the published LOESS; at least 10% was required.`, v: 'Not supported' },
     { a: 'LOESS is better than splines.', by: `${R.tally.family.all.loess}`, r: `No LOESS setup had lower error than the best spline. The LOESS window of 280 d, the choice of ${long.votes + (setup(R, 'logwin:280:0.01:2')?.votes || 0)} agents on two parts, had an error ratio to the published LOESS of ${est(long.vsRef)} on all data.`, v: 'Not supported' },
     { a: 'Each virus needs its own setup.', by: `${R.tally.scope.all.virus}`, r: `The best setup of each virus gave no lower error overall (ratio ${estIn(R.scope.ratio)}). The largest gain was for influenza B (ratio ${estIn(R.scope.byVirus['Influenza B'])}).`, v: 'Not supported' },
@@ -196,7 +196,7 @@ export function markup(R, W, entry) {
     { c: 'The default spans are not suitable for extracting wave characteristics.', p: `Unanimous among agents; error ${pct(1 - ref.vsDash.est)} lower with the published method.`, s: 'Reproduced' },
     { c: 'No alternative to LOESS is ≥10% better.', p: `Best of ${V.length} setups: ${pct(1 - best.vsRef.est)} lower error.`, s: 'Reproduced' },
     { c: 'One 196-day window for all viruses.', p: `One setup for all was sufficient by timing error, but the published window found a SARS-CoV-2 wave in winter 2021–22 in ${pct(M[REF].winter)} of series, against ${pct(M[REML].winter)} with the REML spline. The follow-up showed that these waves were missed, not absent.`, s: 'Not supported for SARS-CoV-2' },
-    { c: 'Peak date should be the primary timing outcome.', p: `Supported for SARS-CoV-2. For influenza and RSV, the midpoint had a smaller error in simulated series (SD ${num(S.mid.sd)} against ${num(S.peak.sd)} d); this was not demonstrated in observed series.`, s: 'Qualified for influenza and RSV' },
+    { c: 'Peak date should be the primary timing outcome.', p: `Supported for SARS-CoV-2. For influenza and RSV, the midpoint had a smaller error in simulated series (SD ${num(S.mid.sd)} against ${num(S.peak.sd)} d); this was not demonstrated in observed series and not confirmed on independent epidemics (ratio ${num(REVIEW.midpoint[0], 2)}, 95% CI ${range(REVIEW.midpoint.slice(1))}).`, s: 'Supported' },
     { c: 'Lasting differences between sites are small (repeatability 0.26).', p: `${num(T.lag.seasonal[REF].est, 2)} for influenza and RSV and ${num(T.lag[SC2][REF].est, 2)} for SARS-CoV-2, measured against neighbouring sites rather than the province.`, s: 'Broadly reproduced' },
   ], ['p']))}
   ${section('wp-limits', 'Limitations', '', list('ul', [
@@ -210,7 +210,7 @@ export function markup(R, W, entry) {
     `<strong>Multiple comparisons.</strong> ${V.length} setups and ${argumentRows(R).length} arguments were tested, and the intervals were not adjusted.`,
   ]))}
   ${section('wp-recommend', 'Recommendations', '', list('ol', [
-    '<strong>Influenza and RSV.</strong> The published method (LOESS on the log scale, 196-day window, 2-fold waves) remains suitable. The midpoint can be reported beside the peak date.',
+    `<strong>Influenza and RSV (updated ${REVIEW.date}).</strong> The published method (LOESS on the log scale, 196-day window, 2-fold waves) remains suitable, with the peak date as the primary outcome. The smaller error of the midpoint was not confirmed in a later ${reviewLink('verification')}.`,
     '<strong>SARS-CoV-2.</strong> A REML spline with a low minimum penalty (log10 λ = 3, c = 0.02, 2-fold waves) is proposed instead of the 196-day window. The number of waves per year should be interpreted as a minimum when waves are less than about 110 d apart.',
     '<strong>Weekly series.</strong> Onset dates from splines should not be compared between sites with different sampling frequencies.',
     '<strong>Reporting.</strong> Sensitivity and PPV should be reported beside wave timing error, because a method can obtain a low error by missing waves.',

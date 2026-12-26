@@ -17,12 +17,12 @@ Plan and deviations: [PLAN.md](PLAN.md). Results page: `/analysis?a=wave-panel`.
 | Type of smoother | Penalized spline, 169 | LOESS, 27; average of several, 4 | Best spline: error ratio to the published LOESS 0.96 (95% CI 0.95–0.97) |
 | Dashboard trend (span 0.2) good enough? | No, 200 | None | Confirmed: all 67 recommended setups had lower error |
 | Switch from LOESS? | No clear difference, 125 | Yes, 68; LOESS better, 7 | Majority supported: 4% lower error at best, 10% required |
-| Most reliable characteristic | Peak date, 108 | Midpoint, 92 | Depended on the virus: midpoint for influenza and RSV in simulated series, peak date for SARS-CoV-2 |
+| Most reliable characteristic | Peak date, 108 | Midpoint, 92 | Depended on the virus: midpoint for influenza and RSV in simulated series (not confirmed later, see below), peak date for SARS-CoV-2 |
 | One setup for all? | Yes, 160 | One per virus, 40 | Majority supported: ratio 1.00 (0.99–1.01) |
 | Lasting differences between sites measurable? | Under conditions, 126 | No, 74 | Repeatability 0.15 (0.01–0.28) for influenza and RSV, −0.02 (−0.14 to 0.12) for SARS-CoV-2 |
 
 - **Supported minority arguments.** (1) Strong smoothing erases real waves: a SARS-CoV-2 wave in winter 2021–22 was found in 43% of 190 series with the published LOESS and in 76% with a REML spline with a low minimum penalty. With noise measured at the site, however, 25% of the waves of that spline were false, against 19%. (2) Splines date onset 3–6 d too early when sampling is weekly. (3) The minimum penalty, not REML, gives the REML spline its accuracy.
-- **Partly supported.** The error score gives nearly the same value to a method that finds almost no waves, but doubling its penalty did not change the comparisons. The advantage of the midpoint for influenza and RSV was not demonstrated in observed series.
+- **Partly supported.** The error score gives nearly the same value to a method that finds almost no waves, but doubling its penalty did not change the comparisons. The advantage of the midpoint for influenza and RSV was not demonstrated in observed series. It was not confirmed on independently simulated epidemics either (ratio of errors 1.02, 95% CI 0.99–1.07; [verification](../review-2026-12-26/README.md) of 2026-12-26), so that the peak date remains the primary outcome for all four viruses.
 - **Not supported.** Splines should replace LOESS; LOESS is better than splines; one setup per virus; counting 1.5-fold waves; averages of smoothers; greater repeatability of the dashboard trend; site timing that depends on the smoother.
 - **Data or background.** Agents with the same part of the data agreed more often than others with the same virus (type of smoother: 84% against 79%, P < 0.001). Agents of the same background group did not (P ≥ 0.20 for all questions).
 

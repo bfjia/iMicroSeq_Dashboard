@@ -41,7 +41,7 @@ Plan and deviations: [PLAN.md](PLAN.md). Results page: `/analysis?a=evolution`. 
 - **Partly supported.** Gains from combination are luck: true after round 2, but not before.
 - **Not supported.** The score's low penalty for silence explains the result (ratio with double penalty 0.86); waves should be sought by a fixed shape.
 
-**Conclusions.** The winner found SARS-CoV-2 waves more accurately than the REML spline and met the criterion. Its advantage was below 10% without the misleading records and depends on neighbouring sites, which blur differences in timing between sites. It is proposed for finding waves, after a trial beside the spline, and not for comparing dates between sites. The earlier analyses, the beta graphs and the dashboard were not changed.
+**Conclusions (updated 2026-12-26).** In the final exam, the winner found SARS-CoV-2 waves more accurately than the REML spline and met the criterion. The criterion was met only because misleading records had a weight of 25%; at least about 13% was needed. The advantage was not confirmed on independently simulated epidemics ([verification](../review-2026-12-26/README.md)): the error of the winner was 17–35% higher than that of the spline in four of ten runs and 6–18% lower in six. The winner also depends on neighbouring sites, which blur differences in timing between sites. The REML spline therefore remains recommended for SARS-CoV-2, and the winner may be shown beside it for trial. The first version of this text proposed the winner for finding waves. This analysis did not change the earlier analyses, the beta graphs or the dashboard.
 
 ## Reproduction
 
@@ -72,7 +72,7 @@ The working folders `entries/` and `arena/` are not committed. The final program
 
 ## Limitations
 
-- Accuracy was measured on simulated waves.
+- Accuracy was measured on simulated waves, built in the same way as those on which the methods had been developed.
 - The misleading records formed one quarter of the outcome. Their disturbances were placed at the most harmful dates, and in most records made against the spline the neighbouring sites were undisturbed, which favours methods that use neighbours.
 - Votes are not independent evidence: all agents used one language model, and later agents inherited methods from earlier ones.
 - The tournament was run once; several methods were as accurate as the winner.

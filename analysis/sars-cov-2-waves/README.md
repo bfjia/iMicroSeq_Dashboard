@@ -24,6 +24,8 @@ Plan, decision rule and deviations: [PLAN.md](PLAN.md). Results page: `/analysis
 
 **Correction (2026-12-22).** The first version, on the snapshot of 2026-11-15, counted averages without a site name as sites and neighbours, and used data from which values above 2,000 had been removed whatever their unit. It estimated a gain of about 15% and recommended `m59` provisionally. The figures above are from the rerun on corrected data (PLAN.md, deviation 6; [review](../review-2026-12-22/README.md)).
 
+**Update (2026-12-26).** The 196-day LOESS is no longer recommended for SARS-CoV-2. The [wave panel](../wave-panel/README.md) showed that it misses real waves that are short and close together, and proposed a REML spline, which also uses one site at a time. On independently simulated epidemics ([verification](../review-2026-12-26/README.md)), the spline had 6–36% lower error.
+
 ## Reproduction
 
 ```bash
@@ -57,7 +59,7 @@ The smoothers, wave detection and noise model are in [../wave-characteristics/li
 
 ## Robustness checks reported by agents
 
-These figures were reported by the agents that ran the scripts in `swarm/checks/` and were not recalculated. They did not enter the decision.
+These figures were reported by the agents that ran the scripts in `swarm/checks/` and were not recalculated for this analysis. They did not enter the decision. Scripts 76 and 84 did not run as first committed, because of wrong import paths; these were repaired on 2026-12-26. In the [verification](../review-2026-12-26/README.md), the repaired scripts gave results close to those listed.
 
 | Check | Result |
 |---|---|
@@ -81,9 +83,9 @@ These figures were reported by the agents that ran the scripts in `swarm/checks/
 
 ## Recommendations
 
-1. SARS-CoV-2 waves should be dated with the 196-day LOESS, as those of influenza and RSV.
+1. SARS-CoV-2 waves should be dated with the REML spline (minimum log10 λ = 3, c = 0.02), not with the 196-day LOESS, as first recommended here (updated 2026-12-26).
 2. The aligned spline (`m59`, ≥1.75-fold) can be reported as a sensitivity analysis, for dates only.
-3. Site timing should be averaged over several waves. An association with socioeconomic factors should be accepted only if it is present with the 196-day LOESS.
+3. Site timing should be averaged over several waves. An association with socioeconomic factors should be accepted only if it is present with a method that uses one site at a time, now the REML spline.
 4. No change to the dashboard is recommended.
 
 References are listed on the results page.

@@ -23,7 +23,7 @@ const ALT_CUTS = [28, 84], TUNE_REPS = 3, TEST_REPS = 10, BOOT = 2000, PM = 'Pep
 const ENTRY = {
   id: 'wave-characteristics',
   title: 'Recovery of epidemic wave characteristics from wastewater viral load series',
-  summary: 'Test of whether the trend lines date epidemic waves correctly, and in the same way at every site. LOESS and nine alternative smoothers were compared on simulated series with known waves and checked on observed series, with worked examples.',
+  summary: 'Test of whether the trend lines date epidemic waves correctly, and in the same way at every site. LOESS and nine alternative smoothers were compared on simulated series with known waves and checked on observed series, with worked examples. For SARS-CoV-2, the recommended method was later replaced.',
 };
 
 // ─── Input, shared by all threads ────────────────────────────────────────────

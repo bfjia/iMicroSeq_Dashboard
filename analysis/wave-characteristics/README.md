@@ -26,6 +26,8 @@ Plan and deviations: [PLAN.md](PLAN.md). Results page: `/analysis`. All figures 
 
 **Correction (2026-12-22).** The first version used the snapshot of 2026-11-15, counted averages without a site name as sites, and used SARS-CoV-2 data from which values above 2,000 had been removed whatever their unit. The figures above are from the rerun on corrected data (PLAN.md, deviations 8–10; [review](../review-2026-12-22/README.md)).
 
+**Update (2026-12-26).** The 196-day window is now recommended for influenza and RSV only. For SARS-CoV-2, it misses short, closely spaced waves, and the [wave panel](../wave-panel/README.md) proposed a REML spline instead. On independently simulated epidemics ([verification](../review-2026-12-26/README.md)), the spline had 6–36% lower error than the 196-day LOESS for SARS-CoV-2. No tested method was clearly better than this LOESS for influenza and RSV.
+
 ## Reproduction
 
 ```bash
@@ -64,11 +66,11 @@ Random numbers are seeded, so results repeat exactly. After a rerun, update the 
 
 ## Recommendations
 
-1. Wave characteristics should be extracted with degree 2 LOESS on log-transformed concentrations and a fixed 196-day window, identical for all sites, viruses and seasons.
+1. For influenza and RSV, wave characteristics should be extracted with degree 2 LOESS on log-transformed concentrations and a fixed 196-day window, identical for all sites and seasons. For SARS-CoV-2, the REML spline (minimum log10 λ = 3, c = 0.02) is recommended (updated 2026-12-26).
 2. Waves should be defined by a prominence of at least 2-fold and a height ≥10% of the series maximum.
 3. Peak date should be the primary timing outcome; onset and duration should be adjusted for wave height.
 4. Waves within 28 d of either end of a record, or near sampling gaps >21 d, should be excluded.
-5. Waves in series without a clear seasonal pattern should be confirmed with the REML spline.
+5. Waves found with LOESS in series without a clear seasonal pattern should be confirmed with the REML spline.
 6. Socioeconomic analyses should adjust for record length, sampling frequency, wave height, noise and laboratory, stratify by virus, season and province, average several seasons per site, and exclude single buildings.
 7. The analysis should be repeated with a density-weighted spline, and with permuted socioeconomic values as a negative control.
 8. The dashboard's default spans should be reviewed if chart trend lines are to be used to date waves.
