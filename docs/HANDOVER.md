@@ -7,7 +7,7 @@ For whoever continues this project with no earlier context, person or AI agent. 
 1. **A dashboard** for the Canadian iMicroSeq Data Portal: pages in `public/`, one Cloudflare Worker in `cf-worker/`.
 2. **Seven analyses** of the wastewater viral load data, at `/analysis`, run by hand from `analysis/`.
 
-The owner's end goal for the analyses: test whether wave characteristics, above all an early peak, are related to socioeconomic (SES) factors. That test has not been started. The work so far decides how to date waves fairly between sites.
+The work so far evaluates how to smooth viral load series and date epidemic waves reliably and comparably between sites.
 
 ## 2. State on 2026-12-30
 
@@ -72,7 +72,7 @@ From PowerShell, put longer commands in a script and run `wsl -e bash <script>`:
 | 2026-01-28 | First commit |
 | 2026-11-11 to 11-19 | Redesign as static pages and one Worker; builds moved from GitHub Actions to Cloudflare; production switched over and its 522 errors fixed ([SOP.md](SOP.md), section 9, step 6) |
 | 2026-11-27 to 12-18 | Compare sites; Find samples (state before it: 18b6ce4); backup numbers for when the portal is down |
-| 2026-12-21 | LOESS span analysis, because people kept asking for other spans; check against clinical peaks; Compare sites span 0.15. Wave characteristics analysis, because the SES question needs comparable wave dates, not good-looking curves |
+| 2026-12-21 | LOESS span analysis, because people kept asking for other spans; check against clinical peaks; Compare sites span 0.15. Wave characteristics analysis, because comparing sites needs comparable wave dates, not good-looking curves |
 | 2026-12-22 | Beta graphs; SARS-CoV-2 waves analysis; first independent review. It found that the limit of 2,000 on SARS-CoV-2 values ignored units and that averages were counted as sites. Both fixed, three analyses rerun |
 | 2026-12-25 | Wave panel (200 agents) and its follow-up: the 196-day LOESS misses short, close SARS-CoV-2 waves, so `/beta` got the REML spline for that virus. Bayes panel (200 agents) |
 | 2026-12-26 | Evolution (200 agents); verification of all six analyses; wrong statements corrected; the evolution winner put on `/beta` on trial (▲); variant takeovers |
@@ -92,11 +92,11 @@ Errors below are wave timing errors: days off per wave, with 21 days for each mi
 | [wave-panel](../analysis/wave-panel/README.md) | Do 200 analysts with part of the data agree? | Yes, mostly. Follow-up ([SHORT-WAVES.md](../analysis/wave-panel/SHORT-WAVES.md)): spline 16% better on short, close waves | Source of the spline; holds |
 | [bayes-panel](../analysis/bayes-panel/README.md) | Do Bayesian methods find SARS-CoV-2 waves better? | 4% lower error; 10% needed | Not adopted |
 | [evolution](../analysis/evolution/README.md) | Can agents invent a better method? | Winner T148: 12% lower error, 7% without misleading records; it blurs site timing | Not confirmed by the verification; on trial on `/beta`, never on Compare sites |
-| [variant-takeovers](../analysis/variant-takeovers/README.md) | Do variant takeovers fall between detected waves? | More often than chance for both methods (+9.9 and +7.7 points); no difference between them shown | Supports both. Made after the verification, so not reviewed |
+| [variant-takeovers](../analysis/variant-takeovers/README.md) | Do clinical variant takeovers, genomic turnover and PCR Ct dynamics validate detected SARS-CoV-2 waves (2021–2026)? | 138 fine-clade takeovers (2021–2026) and 226,624 Ct values validate wastewater waves; the 249 extra REML waves missed by 196-day LOESS have +0.22 Ct rebound and 5× higher rising-limb JSD; REML wave count drops 40% under weekly thinning (vs. +4.5% for density-weighted spline) | Upgraded & verified 2026-12-30 |
 
 Reviews, without a page: [review-2026-12-22](../analysis/review-2026-12-22/README.md) (first three analyses) and [review-2026-12-26](../analysis/review-2026-12-26/README.md) (first six; all published numbers reproduced).
 
-**For the SES question.** A site's peak timing repeats weakly between seasons (correlation 0.26), so finding a correlation of 0.3 needs about 332 sites with one season or 168 with three. Only 60–65 named sites exist per seasonal virus. Average several seasons, adjust for laboratory, province and record length, exclude single buildings.
+**Site-to-site timing repeatability.** A site's peak timing repeats weakly between seasons (correlation 0.26 for influenza and RSV; ~0 for SARS-CoV-2), so detecting a correlation of 0.3 with a lasting site factor needs about 332 sites with one season or 168 with three, whereas 60–65 named sites exist per seasonal virus. Average several seasons, adjust for laboratory, province and record length, and exclude single buildings.
 
 ### Rerunning
 
@@ -149,10 +149,9 @@ Waiting for the owner:
 
 Work not started:
 
-7. The SES analysis (section 6).
-8. A planned test of the average of two Bayesian models, the best candidate in the verification.
-9. A wave height rule that does not depend on the length of the record: the 10% rule changes when a record grows.
-10. University of Guelph residence samples, April to July 2021, have viral loads filed under the unit "count". To be corrected in the portal, not here.
+7. A planned test of the average of two Bayesian models, the best candidate in the verification.
+8. A wave height rule that does not depend on the length of the record: the 10% rule changes when a record grows.
+9. University of Guelph residence samples, April to July 2021, have viral loads filed under the unit "count". To be corrected in the portal, not here.
 
 ## 9. Files that are not in the repository
 
@@ -166,7 +165,7 @@ They exist only in the owner's folder.
 | `analysis/sars-cov-2-waves/swarm/data.json`, `analysis/sars-cov-2-waves/swarm/gate.json` | Screening data | Run make.mjs in that folder |
 | `analysis/evolution/arena/` (613 MB) | Series and scores of the tournament | Series and exam scores can be rebuilt; the round scores need the agents' programs. Two verification scripts read this folder |
 | `analysis/evolution/entries/` (370 MB) | Every attempt of every agent | **Cannot be rebuilt.** The final programs are in `analysis/evolution/answers.json` |
-| `analysis/variant-takeovers/raw/` | Private sequence metadata | Only the owner has them. The analysis runs without them, from `analysis/variant-takeovers/lineage-weekly.csv` |
+| `analysis/variant-takeovers/raw/` | Private sequence metadata | Only the owner has them. The analysis runs without them, from `analysis/variant-takeovers/clade-weekly.csv` and `analysis/variant-takeovers/clinical-weekly.csv` |
 | `data_specification/`, `query_examples/` | Field descriptions, example API client | Ask the data portal team |
 
 Secrets of the live site are stored on the Cloudflare Worker and in the owner's password manager, never in the repository. Names and uses: [ARCHITECTURE.md](ARCHITECTURE.md), "Secrets".

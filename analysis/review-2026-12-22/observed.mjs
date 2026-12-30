@@ -86,7 +86,7 @@ const nov = D.read(D.NOV), dec = D.read(D.DEC), all = D.read(D.DEC_ALL);
   out.twoLabs = res;
 }
 
-// 3. Is timing a lasting property of a site? A socioeconomic factor can only explain the part that repeats.
+// 3. Is timing a lasting property of a site? A lasting site property can only explain the part that repeats.
 // Deviation of a site's date from the others (same virus, season and, for "province", province), then the correlation of
 // one site's deviations between seasons and between viruses. p: site names shuffled within each group.
 {

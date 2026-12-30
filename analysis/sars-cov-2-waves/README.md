@@ -85,7 +85,7 @@ These figures were reported by the agents that ran the scripts in `swarm/checks/
 
 1. SARS-CoV-2 waves should be dated with the REML spline (minimum log10 λ = 3, c = 0.02), not with the 196-day LOESS, as first recommended here (updated 2026-12-26).
 2. The aligned spline (`m59`, ≥1.75-fold) can be reported as a sensitivity analysis, for dates only.
-3. Site timing should be averaged over several waves. An association with socioeconomic factors should be accepted only if it is present with a method that uses one site at a time, now the REML spline.
+3. Site timing should be averaged over several waves. A site-to-site difference should be accepted only if it is present with a method that uses one site at a time, now the REML spline.
 4. No change to the dashboard is recommended.
 
 References are listed on the results page.

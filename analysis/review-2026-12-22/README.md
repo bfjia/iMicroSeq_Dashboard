@@ -4,7 +4,7 @@ Reviewed: [LOESS span](../loess-span/README.md), [wave characteristics](../wave-
 
 ## Summary
 
-**Background.** The three analyses recommend how to draw viral load trends and how to date epidemic waves. The intended use is to compare wave timing between sites and to test for associations with socioeconomic factors.
+**Background.** The three analyses recommend how to draw viral load trends and how to date epidemic waves. The intended use is to compare wave timing between sites.
 
 **Objective.** To assess whether the methods of the three analyses are sound, and whether their conclusions hold on new data.
 
@@ -22,10 +22,10 @@ Four problems affected the inputs or the interpretation of all three analyses or
 
 1. **Discarded SARS-CoV-2 values.** The dashboard drops values above 2,000 whatever their unit. This removed 68% of values reported in copies per litre, almost all in Ontario.
 2. **Averages counted as sites.** Between 23 and 25 "sites" per virus were city or province averages, and 31 series were copies of another site.
-3. **Site timing repeated weakly.** The correlation of a site's timing between seasons was 0.26 (95% CI 0.12–0.39). The number of sites needed for the socioeconomic comparison is therefore about 330 with one season, not 109.
+3. **Site timing repeated weakly.** The correlation of a site's timing between seasons was 0.26 (95% CI 0.12–0.39). The number of sites needed for a site-to-site comparison is therefore about 330 with one season, not 109.
 4. **A wave definition that changes with the record.** After the record was extended, 18 of 75 influenza B waves no longer met the definition.
 
-**Conclusions.** The recommended method for influenza and RSV is supported. The method for SARS-CoV-2 should remain provisional. The main obstacles to the socioeconomic comparison are the inputs and the small lasting differences between sites, not the smoother.
+**Conclusions.** The recommended method for influenza and RSV is supported. The method for SARS-CoV-2 should remain provisional. The main obstacles to site-to-site timing comparisons are the inputs and the small lasting differences between sites, not the smoother.
 
 ## Methods
 
@@ -54,7 +54,7 @@ Note: the table uses the longest series of each site. Among all 259 series in co
 
 In 30 usable series that lost ≥5% of their values, 32 of the 44 waves in the full data (73%) were not found after the limit was applied, and 15 waves were found only because of it. Dates of waves found in both cases hardly moved (median 1 d). None of the three analyses mentions the limit. It also affects the charts on the dashboard.
 
-*Consequence for the socioeconomic comparison:* the loss was concentrated in one province and one reporting unit, so it could produce or hide differences between communities.
+*Consequence for site-to-site comparisons:* the loss was concentrated in one province and one reporting unit, so it could produce or hide differences between communities.
 
 **Averages and copies counted as sites.** Records without a site name were treated as a site called "(blank)", although each such series is an average of a city or province.
 
@@ -73,7 +73,7 @@ In 31 pairs of series, >95% of values were identical. In 15 pairs, one series wa
 
 *Consequence:* the number of waves at a site depends partly on how long it was sampled.
 
-**Lasting differences between sites are small.** A socioeconomic factor is a stable property of a community. It can explain only the part of a site's timing that recurs. The published reliability (0.79) measured how well one season's peak was dated, not whether the site was early or late again in the next season.
+**Lasting differences between sites are small.** A stable property of a community can explain only the part of a site's timing that recurs. The published reliability (0.79) measured how well one season's peak was dated, not whether the site was early or late again in the next season.
 
 | Comparison (named sites, relative to the province median) | Correlation (95% CI) |
 |---|---|
@@ -82,7 +82,7 @@ In 31 pairs of series, >95% of values were identical. In 15 pairs, one series wa
 | Different viruses, different seasons | −0.04 (−0.20 to 0.11) |
 | SARS-CoV-2, different waves (relative to neighbours) | 0.06 (−0.07 to 0.21) |
 
-With a repeatability of 0.26, about 334 sites (222–725) are needed to detect a correlation of 0.3 between a socioeconomic factor and lasting site timing from one season, and about 168 (131–299) if three seasons are averaged. The published figure was 109. Part of the repeatability may reflect laboratories rather than communities.
+With a repeatability of 0.26, about 334 sites (222–725) are needed to detect a correlation of 0.3 between a site factor and lasting site timing from one season, and about 168 (131–299) if three seasons are averaged. The published figure was 109. Part of the repeatability may reflect laboratories rather than communities.
 
 *Consequence:* with about 65 sites, only strong associations could be detected for influenza and RSV. For SARS-CoV-2, no lasting difference between sites was demonstrated.
 
@@ -150,7 +150,7 @@ No alternative reached the required 10% reduction in any run. Of the 20 further 
 | All waves shared: estimated delay; detected | 5.2 d; 53% | 5.8 d; 75% |
 | 15% of waves not shared: estimated delay; detected | 6.1 d; 68% | 5.9 d; 67% |
 
-*Consequence:* the neighbour spline does not appear to create false socioeconomic differences, but its advantage in detecting real ones disappeared when some waves were local. An association should be accepted only if the 196-day LOESS also shows it, as the published analysis recommends.
+*Consequence:* the neighbour spline does not appear to create false group differences, but its advantage in detecting real ones disappeared when some waves were local. An association should be accepted only if the 196-day LOESS also shows it, as the published analysis recommends.
 
 ## Limitations
 
@@ -164,7 +164,7 @@ No alternative reached the required 10% reduction in any run. Of the 20 further 
 
 ## Recommendations
 
-In order of effect on the socioeconomic comparison:
+In order of effect on site-to-site timing comparisons:
 
 1. The 2,000 limit should be replaced by one that takes the unit into account, or removed. This would change the dashboard charts.
 2. Averages, copies, the laboratory blank and single buildings should be excluded from site-level analyses.
@@ -178,7 +178,7 @@ In order of effect on the socioeconomic comparison:
 Made on 2026-12-22, after the review.
 
 1. **Limit.** The limit of 2,000 was replaced by 50,000 copies/ml, or the same concentration in copies per litre (50 million). Other units have no limit. The number of values dropped fell from 51,642 to 19.
-2. **Sites.** Series without a site name and the laboratory blank are no longer included in snapshots as sites. No copies remained among named sites. Single buildings were kept in the comparison of smoothers; their exclusion is recommended for the socioeconomic comparison.
+2. **Sites.** Series without a site name and the laboratory blank are no longer included in snapshots as sites. No copies remained among named sites. Single buildings were kept in the comparison of smoothers; their exclusion is recommended for site-to-site comparisons.
 3. **Analyses.** All three were rerun on the corrected snapshot of 2026-12-22, and their text was revised. Their current results replace the "published" figures quoted here.
 4. **Not changed.** The 10% height rule (recommendation 4) was kept and is stated as a limitation.
 

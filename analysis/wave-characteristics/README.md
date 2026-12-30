@@ -71,8 +71,8 @@ Random numbers are seeded, so results repeat exactly. After a rerun, update the 
 3. Peak date should be the primary timing outcome; onset and duration should be adjusted for wave height.
 4. Waves within 28 d of either end of a record, or near sampling gaps >21 d, should be excluded.
 5. Waves found with LOESS in series without a clear seasonal pattern should be confirmed with the REML spline.
-6. Socioeconomic analyses should adjust for record length, sampling frequency, wave height, noise and laboratory, stratify by virus, season and province, average several seasons per site, and exclude single buildings.
-7. The analysis should be repeated with a density-weighted spline, and with permuted socioeconomic values as a negative control.
+6. Site-to-site timing comparisons should adjust for record length, sampling frequency, wave height, noise and laboratory, stratify by virus, season and province, average several seasons per site, and exclude single buildings.
+7. Site comparisons should be repeated with a density-weighted spline, and with permuted site labels as a negative control.
 8. The dashboard's default spans should be reviewed if chart trend lines are to be used to date waves.
 
 References are listed on the results page.

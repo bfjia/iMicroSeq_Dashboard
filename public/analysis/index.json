@@ -1,10 +1,10 @@
 [
   {
     "id": "variant-takeovers",
-    "title": "Clinical variant takeovers as an external check on SARS-CoV-2 wave detection in wastewater",
-    "summary": "Waves detected in wastewater were labelled with the SARS-CoV-2 variant dominant at their peak, and tested against the dates on which each variant took over in clinical sequencing. Two wave-detection methods were compared on how often a takeover separated neighbouring waves.",
+    "title": "Clinical variant takeovers and PCR Ct dynamics as external validation of SARS-CoV-2 wave detection (2021–2026)",
+    "summary": "Detected wastewater SARS-CoV-2 waves (2021–2026) were validated against unaliased Pango clade takeovers, rule-free clinical genomic turnover and clinical PCR Ct dynamics from 652,778 Canadian genomes, including a direct test of the extra rapid waves missed by the 196-day LOESS.",
     "dataAsOf": "2026-12-22T14:24:52.856Z",
-    "ranAt": "2026-12-26T21:09:40.530Z"
+    "ranAt": "2026-12-30T19:59:26.180Z"
   },
   {
     "id": "evolution",

@@ -41,7 +41,7 @@ A specific approach for SARS-CoV-2 is recommended only if, on the evaluation hal
 
 1. primary error ≥10% lower, 95% CI of the ratio (bootstrap over regions and sites) below 1;
 2. error not higher when only ≥2-fold waves are scored;
-3. site lags preserved: the share of a site's true lag that passes into its estimated peak dates is ≥0.8 (a method that borrows from neighbours could otherwise erase the differences the socioeconomic analysis is looking for);
+3. site lags preserved: the share of a site's true lag that passes into its estimated peak dates is ≥0.8 (a method that borrows from neighbours could otherwise erase real timing differences between sites);
 4. noise-only series: at most 0.25 more false waves per year;
 5. observed series: split-half error not >10% worse, and the excess of clinical peaks matched over chance not lower by >5 percentage points.
 

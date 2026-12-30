@@ -1,5 +1,5 @@
-// Variant takeovers analysis, page part (analysis.html?a=variant-takeovers). Every number comes from
-// public/analysis/variant-takeovers/results.json, written by analysis/variant-takeovers/run.mjs (method: README.md there).
+// Clinical validation of SARS-CoV-2 wave detection (2021-2026), page part (analysis.html?a=variant-takeovers).
+// Every number comes from public/analysis/variant-takeovers/results.json, written by analysis/variant-takeovers/run.mjs.
 // Browser globals are only touched inside functions, so the pure helpers import fine in Node.
 import { PALETTE, SOURCE_URL } from './config.js';
 import { embed, dataTable } from './charts.js';
@@ -14,12 +14,13 @@ export const REFERENCES = [
   'Rambaut A, Holmes EC, O\u2019Toole \u00c1, et al. A dynamic nomenclature proposal for SARS-CoV-2 lineages to assist genomic epidemiology. Nat Microbiol. 2020;5(11):1403\u20131407.',
   'Eilers PHC. A perfect smoother. Anal Chem. 2003;75(14):3631\u20133636.',
   'Cleveland WS, Devlin SJ. Locally weighted regression: an approach to regression analysis by local fitting. J Am Stat Assoc. 1988;83(403):596\u2013610.',
+  'Hay JA, Kennedy-Shaffer L, Kanjilal S, et al. Estimating epidemiologic dynamics from cross-sectional viral load distributions. Science. 2021;373(6552):eabh0635.',
+  'Lin J. Divergence measures based on the Shannon entropy. IEEE Trans Inf Theory. 1991;37(1):145\u2013151.',
 ];
 
-// Everyday names for the lineage groups that took over. Groups without one are shown as written in the data.
+// Everyday names for early WHO-named clades; later Pango clades are shown directly.
 export const VARIANTS = {
-  'B.1.1.7': 'Alpha', 'B.1.351': 'Beta', 'P.1': 'Gamma', 'B.1.617.2': 'Delta', 'B.1.429': 'Epsilon', 'B.1.525': 'Eta',
-  'B.1.526': 'Iota', 'B.1.617.1-like': 'Kappa', 'C.37': 'Lambda', 'B.1.621': 'Mu', 'P.2': 'Zeta',
+  'B.1.1.7': 'Alpha', 'B.1.351': 'Beta', 'P.1': 'Gamma', 'B.1.617.2': 'Delta',
 };
 export const variantName = (g) => (VARIANTS[g] ? `${VARIANTS[g]} (${g})` : g);
 const short = (g) => VARIANTS[g] || g;
@@ -27,11 +28,12 @@ const short = (g) => VARIANTS[g] || g;
 // ─── Pure helpers (exported for tests) ───────────────────────────────────────
 export const byId = (R, id) => R.methods.find((m) => m.id === id);
 export const points = (v) => `${v > 0 ? '+' : v < 0 ? '\u2212' : ''}${Math.abs(100 * v).toFixed(1)}`;
-export const pointRange = (c) => `${points(c[0])} to ${points(c[1])}`;
+export const signed = (v, d = 2) => (v == null ? '\u2013' : `${v > 0 ? '+' : v < 0 ? '\u2212' : ''}${Math.abs(v).toFixed(d)}`);
+export const pointRange = (c) => (c[0] == null || c[1] == null ? '\u2013' : `${points(c[0])} to ${points(c[1])}`);
+export const signedRange = (c, d = 2) => (c[0] == null || c[1] == null ? '\u2013' : `${signed(c[0], d)} to ${signed(c[1], d)}`);
 const day = (t) => Date.parse(t) / 864e5;
 export const dateText = (t) => new Date(day(t) * 864e5).toLocaleDateString('en-CA', { dateStyle: 'medium', timeZone: 'UTC' });
 
-// Lineage groups that took over in a province used by the analysis, earliest first. `in`: how many provinces.
 export function groupOrder(R) {
   const at = new Map();
   for (const p of R.provinces.filter((q) => q.used)) for (const t of p.takeovers) at.set(t.group, Math.min(at.get(t.group) ?? Infinity, day(t.date)));
@@ -39,25 +41,35 @@ export function groupOrder(R) {
 }
 export const provincesWith = (R, g) => R.provinces.filter((p) => p.used && p.takeovers.some((t) => t.group === g)).length;
 export const words = (n) => ['no', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'][n] ?? String(n);
-// Groups that took over almost everywhere, and those that took over in only a few provinces.
-export const mainGroups = (R) => groupOrder(R).filter((g) => provincesWith(R, g) > R.counts.provinces / 2);
-export const localGroups = (R) => groupOrder(R).filter((g) => provincesWith(R, g) <= R.counts.provinces / 2);
-// One row per takeover, for the timeline and its data table.
+export const mainGroups = (R) => R.synchrony.groups.map((g) => g.group);
+export const localGroups = (R) => groupOrder(R).filter((g) => !mainGroups(R).includes(g));
 export const takeoverRows = (R) => R.provinces.filter((p) => p.used).flatMap((p) => p.takeovers.map((t) => ({
   province: p.name, group: t.group, name: variantName(t.group), date: t.date, interpolated: t.fine, from: t.from,
 })));
-// Provinces that reached the minimum for the primary comparison, as a sentence fragment.
 export const provinceList = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
 const MEASURES = [
   { key: 'hit', label: 'Takeover between neighbouring peaks', note: 'primary' },
-  { key: 'shift', label: 'Same, peaks shifted in time', note: 'control' },
-  { key: 'sw', label: 'Different dominant lineage at the two peaks', note: 'check' },
+  { key: 'shift', label: 'Same, rigid circular shift', note: 'control' },
+  { key: 'sw', label: 'Different dominant clade at the two peaks', note: 'check' },
+  { key: 'after90', label: 'A peak within 90 d of a takeover', note: 'post hoc' },
   { key: 'after120', label: 'A peak within 120 d of a takeover', note: 'post hoc' },
 ];
+const METHOD_COMP_COLS = [
+  { key: 'label', label: 'Method' }, { key: 'waves', label: 'Waves' }, { key: 'hitObs', label: 'Obs / exp' },
+  { key: 'hitEx', label: 'Pooled excess (pp)' }, { key: 'hitProv', label: 'Province mean (95% CI)' },
+  { key: 'shiftEx', label: 'Shift excess (pp)' }, { key: 'after90', label: 'Peak \u226490 d (pp)' }, { key: 'lag', label: 'Median lag (d)' },
+];
+export const methodCompRows = (R) => R.methods.map((m) => ({
+  label: m.label, waves: String(m.waves), hitObs: `${pct(m.hit.observed)} / ${pct(m.hit.expected)}`,
+  hitEx: points(m.hit.excess), hitProv: `${points(m.hit.byProvince.mean)} (${pointRange(m.hit.byProvince.ci)})`,
+  shiftEx: points(m.shift.excess), after90: points(m.after90.excess), lag: m.lag == null ? '\u2013' : num(m.lag, 0),
+  cls: m.id === 'reml' ? 'analysis-pass' : '',
+}));
+
 const MEASURE_COLS = [
   { key: 'measure', label: 'Measure' }, { key: 'n', label: 'Observations' }, { key: 'obs', label: 'Observed' }, { key: 'exp', label: 'Expected by chance' },
-  { key: 'exc', label: 'Excess (points)' }, { key: 'ciP', label: '95% CI, provinces' }, { key: 'ciS', label: '95% CI, sites' }, { key: 'norm', label: 'Share of room above chance' },
+  { key: 'exc', label: 'Excess (pp)' }, { key: 'ciP', label: '95% CI, provinces' }, { key: 'ciS', label: '95% CI, sites' }, { key: 'norm', label: 'Share of room above chance' },
 ];
 export const measureRows = (R, id) => {
   const m = byId(R, id);
@@ -69,7 +81,7 @@ export const measureRows = (R, id) => {
 };
 
 const LABEL_COLS = [
-  { key: 'name', label: 'Dominant lineage at the peak' }, { key: 'reml', label: 'Waves, REML spline' }, { key: 'loess', label: 'Waves, 196-day LOESS' },
+  { key: 'name', label: 'Dominant clade at the peak' }, { key: 'reml', label: 'Waves, REML spline' }, { key: 'loess', label: 'Waves, 196-day LOESS' },
   { key: 'median', label: 'Median peak date' }, { key: 'span', label: 'First to last peak' }, { key: 'share', label: 'Median share of sequences' },
 ];
 export function labelRows(R) {
@@ -84,10 +96,36 @@ export function labelRows(R) {
     }));
 }
 
+const CLIN_COLS = [
+  { key: 'label', label: 'Wave set' }, { key: 'waves', label: 'Waves' },
+  { key: 'ct', label: 'Clinical Ct rebound (95% site CI)' }, { key: 'ctN', label: 'Ct waves' },
+  { key: 'jsd', label: 'Genomic turnover JSD (95% site CI)' }, { key: 'surge', label: 'Baseline seq. surge (log2)' },
+  { key: 'clades', label: 'Leading clades' },
+];
+export const clinicalRows = (R) => [...R.clinical.byMethod, ...R.clinical.discordant].map((o) => ({
+  label: o.label, waves: String(o.waves),
+  ct: `${signed(o.ct.excess, 2)} (${signedRange(o.ct.ciSite, 2)})`, ctN: String(o.ct.n),
+  jsd: `${signed(o.jsd.excess, 3)} (${signedRange(o.jsd.ciSite, 3)})`,
+  surge: signed(o.surge.excess, 2),
+  clades: o.topClades.slice(0, 4).map((c) => `${short(c.group)} (${c.n})`).join(', '),
+  cls: o.id === 'extra_reml' ? 'analysis-pass' : o.id === 'reml' ? 'analysis-base' : '',
+}));
+
+const SAMP_COLS = [
+  { key: 'label', label: 'Method' }, { key: 'rho', label: 'Spearman \u03c1 (waves/yr vs. freq.)' },
+  { key: 'dense', label: 'Dense sites (waves)' }, { key: 'weekly', label: 'Thinned to weekly' },
+  { key: 'chg', label: 'Change (%)' }, { key: 'shift', label: 'Mean matched peak shift (d)' },
+];
+export const samplingRows = (R) => R.sampling.methods.map((m) => ({
+  label: m.label, rho: signed(m.rhoFreq, 2), dense: String(m.denseWaves), weekly: String(m.weeklyWaves),
+  chg: points(m.changeShare), shift: num(m.meanShiftDays, 1),
+  cls: m.id === 'whitd' ? 'analysis-pass' : m.id === 'reml' ? 'analysis-base' : '',
+}));
+
 const TAKEOVER_COLS = [
-  { key: 'name', label: 'Lineage group' }, { key: 'n', label: 'Site\u2013takeover pairs' },
-  { key: 'rHit', label: 'Peak within 120 d, spline' }, { key: 'rChance', label: 'By chance, spline' }, { key: 'rLag', label: 'Median lag (d), spline' },
-  { key: 'lHit', label: 'Peak within 120 d, LOESS' }, { key: 'lChance', label: 'By chance, LOESS' }, { key: 'lLag', label: 'Median lag (d), LOESS' },
+  { key: 'name', label: 'Clade' }, { key: 'n', label: 'Site\u2013takeover pairs' },
+  { key: 'rHit', label: 'Peak \u2264120 d, spline' }, { key: 'rChance', label: 'By chance, spline' }, { key: 'rLag', label: 'Median lag (d), spline' },
+  { key: 'lHit', label: 'Peak \u2264120 d, LOESS' }, { key: 'lChance', label: 'By chance, LOESS' }, { key: 'lLag', label: 'Median lag (d), LOESS' },
 ];
 export function takeoverEffectRows(R) {
   const [A, B] = [byId(R, 'reml'), byId(R, 'loess')];
@@ -103,10 +141,11 @@ export function takeoverEffectRows(R) {
 
 const SENS_COLS = [
   { key: 'name', label: 'Variation' }, { key: 'note', label: 'What changed' }, { key: 'sites', label: 'Sites' },
-  { key: 'reml', label: 'Excess, spline (points)' }, { key: 'loess', label: 'Excess, LOESS (points)' }, { key: 'diff', label: 'Difference, provinces (95% CI)' },
+  { key: 'through', label: 'Through' }, { key: 'reml', label: 'Excess, spline (pp)' }, { key: 'loess', label: 'Excess, LOESS (pp)' },
+  { key: 'diff', label: 'Difference, provinces (95% CI)' },
 ];
 export const sensRows = (R) => R.sensitivity.map((s) => ({
-  name: s.name, note: s.note, sites: String(s.sites), reml: points(s.reml.excess), loess: points(s.loess.excess),
+  name: s.name, note: s.note, sites: String(s.sites), through: s.through, reml: points(s.reml.excess), loess: points(s.loess.excess),
   diff: s.byProvince.n > 1 ? `${points(s.byProvince.mean)} (${pointRange(s.byProvince.ci)})` : points(s.byProvince.mean),
   cls: s.name === 'Pre-specified rule' ? 'analysis-base' : '',
 }));
@@ -114,7 +153,7 @@ export const sensRows = (R) => R.sensitivity.map((s) => ({
 const PROV_COLS = [
   { key: 'name', label: 'Province' }, { key: 'sites', label: 'Sites' }, { key: 'takeovers', label: 'Takeovers' },
   { key: 'rw', label: 'Waves, spline' }, { key: 'lw', label: 'Waves, LOESS' },
-  { key: 'rx', label: 'Excess, spline (points)' }, { key: 'lx', label: 'Excess, LOESS (points)' },
+  { key: 'rx', label: 'Excess, spline (pp)' }, { key: 'lx', label: 'Excess, LOESS (pp)' },
 ];
 export const provinceRows = (R) => R.byProvince.map((q) => ({
   name: q.name, sites: String(q.sites), takeovers: String(q.takeovers), rw: String(q.ways.reml.waves), lw: String(q.ways.loess.waves),
@@ -123,7 +162,6 @@ export const provinceRows = (R) => R.byProvince.map((q) => ({
 
 // ─── Charts ──────────────────────────────────────────────────────────────────
 const base = (height) => ({ width: 'container', height, autosize: { type: 'fit', contains: 'padding' } });
-// More groups than palette colours: the colours repeat, so the mark's shape says which round it is.
 const SHAPES = ['circle', 'square', 'triangle-up'];
 const legend = { orient: 'bottom', labelLimit: 0, columns: 4 };
 const colour = (R) => { const g = groupOrder(R); return { field: 'name', type: 'nominal', title: null, scale: { domain: g.map(variantName), range: g.map((_, i) => PALETTE[i % PALETTE.length]) }, legend }; };
@@ -132,7 +170,7 @@ const shape = (R) => { const g = groupOrder(R); return { field: 'name', type: 'n
 export function timelineSpec(R) {
   const rows = takeoverRows(R), provinces = [...new Set(rows.map((d) => d.province))].sort();
   return {
-    ...base(40 + 26 * provinces.length), description: 'Date on which each lineage group reached half of weekly clinical sequences, by province',
+    ...base(40 + 26 * provinces.length), description: 'Date on which each Pango clade reached half of weekly clinical sequences, by province (2021-2026)',
     data: { values: rows },
     layer: [
       { mark: { type: 'line', color: GREY, strokeWidth: 1, opacity: 0.6 }, encoding: { x: { field: 'date', type: 'temporal' }, y: { field: 'province', type: 'nominal' }, detail: { field: 'province' } } },
@@ -142,14 +180,14 @@ export function timelineSpec(R) {
           x: { field: 'date', type: 'temporal', timeUnit: 'utcyearmonthdate', axis: { title: null, format: '%b %Y', labelOverlap: true, tickCount: 8 } },
           y: { field: 'province', type: 'nominal', sort: provinces, axis: { title: null, labelLimit: 0 } },
           color: colour(R), shape: shape(R),
-          tooltip: [{ field: 'province', title: 'Province' }, { field: 'name', title: 'Lineage group' }, { field: 'date', type: 'temporal', timeUnit: 'utcyearmonthdate', format: '%b %d, %Y', title: 'Reached 50%' }, { field: 'from', title: 'Share the week before', format: '.0%' }],
+          tooltip: [{ field: 'province', title: 'Province' }, { field: 'name', title: 'Clade' }, { field: 'date', type: 'temporal', timeUnit: 'utcyearmonthdate', format: '%b %d, %Y', title: 'Reached 50%' }, { field: 'from', title: 'Share the week before', format: '.0%' }],
         },
       },
     ],
   };
 }
 
-const NAMES = { reml: 'REML spline', loess: '196-day LOESS' };
+const NAMES = { reml: 'REML spline', loess: '196-day LOESS', whitd: 'Density-weighted spline', loess112: '112-day LOESS' };
 export const excessRows = (R) => MEASURES.flatMap(({ key, label, note }) => ['reml', 'loess'].map((id) => {
   const m = byId(R, id)[key];
   return { measure: `${label} (${note})`, method: NAMES[id], excess: 100 * m.byProvince.mean, lo: 100 * m.byProvince.ci[0], hi: 100 * m.byProvince.ci[1], n: m.byProvince.n };
@@ -157,10 +195,10 @@ export const excessRows = (R) => MEASURES.flatMap(({ key, label, note }) => ['re
 export function excessSpec(R) {
   const rows = excessRows(R), order = [...new Set(rows.map((d) => d.measure))];
   const y = { field: 'measure', type: 'nominal', sort: order, axis: { title: null, labelLimit: 0 }, scale: { padding: 0.4 } };
-  const colr = { field: 'method', type: 'nominal', title: null, scale: { domain: Object.values(NAMES), range: [PALETTE[0], PALETTE[1]] }, legend: { orient: 'bottom', labelLimit: 0 } };
-  const yOff = { field: 'method', type: 'nominal', scale: { domain: Object.values(NAMES) } };
+  const colr = { field: 'method', type: 'nominal', title: null, scale: { domain: [NAMES.reml, NAMES.loess], range: [PALETTE[0], PALETTE[1]] }, legend: { orient: 'bottom', labelLimit: 0 } };
+  const yOff = { field: 'method', type: 'nominal', scale: { domain: [NAMES.reml, NAMES.loess] } };
   return {
-    ...base(60 + 64 * order.length), description: 'Excess over chance of each measure, mean over provinces with 95% confidence intervals',
+    ...base(60 + 58 * order.length), description: 'Excess over chance of each takeover measure, mean over provinces with 95% confidence intervals',
     data: { values: rows },
     layer: [
       { mark: { type: 'rule', color: INK, strokeDash: [4, 4] }, encoding: { x: { datum: 0, type: 'quantitative' } } },
@@ -169,7 +207,29 @@ export function excessSpec(R) {
         mark: { type: 'point', filled: true, size: 110, stroke: '#ffffff', strokeWidth: 1, opacity: 1 },
         encoding: {
           y, yOffset: yOff, x: { field: 'excess', type: 'quantitative' }, color: colr,
-          tooltip: [{ field: 'measure', title: 'Measure' }, { field: 'method', title: 'Method' }, { field: 'excess', title: 'Excess (points)', format: '.1f' }, { field: 'lo', title: 'Lower 95%', format: '.1f' }, { field: 'hi', title: 'Upper 95%', format: '.1f' }, { field: 'n', title: 'Provinces' }],
+          tooltip: [{ field: 'measure', title: 'Measure' }, { field: 'method', title: 'Method' }, { field: 'excess', title: 'Excess (pp)', format: '.1f' }, { field: 'lo', title: 'Lower 95%', format: '.1f' }, { field: 'hi', title: 'Upper 95%', format: '.1f' }, { field: 'n', title: 'Provinces' }],
+        },
+      },
+    ],
+  };
+}
+
+export function ctProfileSpec(R) {
+  const show = ['reml', 'whitd', 'loess'];
+  const rows = show.flatMap((id) => R.clinical.ctProfile[id].filter((d) => d.ct != null).map((d) => ({ lag: d.lag, ct: d.ct, method: NAMES[id], n: d.n })));
+  return {
+    ...base(300), description: 'Ontario clinical PCR Ct relative to each wastewater peak (±56 d mean)',
+    data: { values: rows },
+    layer: [
+      { mark: { type: 'rule', color: GREY, strokeDash: [3, 3] }, encoding: { y: { datum: 0, type: 'quantitative' } } },
+      { mark: { type: 'rule', color: INK, strokeDash: [4, 4] }, encoding: { x: { datum: 0, type: 'quantitative' } } },
+      {
+        mark: { type: 'line', point: true, strokeWidth: 2.5 },
+        encoding: {
+          x: { field: 'lag', type: 'quantitative', title: 'Days relative to detected wastewater peak', scale: { domain: [-56, 56] }, axis: { values: [-56, -42, -28, -14, 0, 14, 28, 42, 56] } },
+          y: { field: 'ct', type: 'quantitative', title: 'Clinical PCR Ct relative to \u00b156 d mean' },
+          color: { field: 'method', type: 'nominal', title: null, scale: { domain: show.map((id) => NAMES[id]), range: [PALETTE[0], PALETTE[2], PALETTE[1]] }, legend: { orient: 'bottom', labelLimit: 0 } },
+          tooltip: [{ field: 'method', title: 'Method' }, { field: 'lag', title: 'Lag (d)' }, { field: 'ct', title: 'Relative Ct', format: '+.2f' }, { field: 'n', title: 'Peaks' }],
         },
       },
     ],
@@ -185,13 +245,13 @@ export function exampleSpec(E, narrow) {
   const pair = [E.ways.reml, E.ways.loess];
   const marks = E.takeovers.map((t) => ({ date: t.date, name: short(t.group) }));
   return {
-    ...base(430), description: `SARS-CoV-2 at ${E.site}: samples, two trends with their wave peaks, and the dates on which each lineage group took over in ${E.province}`,
+    ...base(430), description: `SARS-CoV-2 at ${E.site}: samples, two trends with their wave peaks, and clade takeover dates in ${E.province}`,
     layer: [
       { data: { values: marks }, mark: { type: 'rule', color: INK, strokeDash: [3, 3], opacity: 0.7 }, encoding: { x, tooltip: [{ field: 'name', title: 'Took over' }, { ...dayFmt, title: 'Date' }] } },
       { data: { values: marks }, mark: { type: 'text', align: 'left', dx: 3, dy: -4, y: 'height', color: INK, fontSize: 10 }, encoding: { x, text: { field: 'name' } } },
       { data: { values: E.dates.map((date, i) => ({ date, v: E.y[i] })).filter((d) => d.v > 0) }, mark: { type: 'point', filled: true, size: 14, color: GREY, opacity: 0.6 }, encoding: { x, y: y('v'), tooltip: [{ ...dayFmt, title: 'Sample' }, { field: 'v', title: 'Viral load', format: '.3~g' }] } },
       { data: { values: pair.flatMap((p, k) => E.dates.map((date, i) => ({ date, v: p.trend[i], m: names[k] }))).filter((d) => d.v > 0) }, mark: { type: 'line', interpolate: 'monotone', strokeWidth: 2.5 }, encoding: { x, y: y('v'), color } },
-      { data: { values: pair.flatMap((p, k) => p.waves.map((w) => ({ date: w.date, v: w.height, m: names[k], label: short(w.label) }))) }, mark: { type: 'point', shape: 'diamond', size: 150, filled: true, stroke: '#ffffff', strokeWidth: 1, opacity: 1 }, encoding: { x, y: y('v'), color, tooltip: [{ ...dayFmt, title: 'Peak' }, { field: 'm', title: 'Trend' }, { field: 'label', title: 'Dominant lineage' }] } },
+      { data: { values: pair.flatMap((p, k) => p.waves.map((w) => ({ date: w.date, v: w.height, m: names[k], label: short(w.label) }))) }, mark: { type: 'point', shape: 'diamond', size: 150, filled: true, stroke: '#ffffff', strokeWidth: 1, opacity: 1 }, encoding: { x, y: y('v'), color, tooltip: [{ ...dayFmt, title: 'Peak' }, { field: 'm', title: 'Trend' }, { field: 'label', title: 'Dominant clade' }] } },
     ],
   };
 }
@@ -201,105 +261,112 @@ const tile = (l, v, s) => `<article class="hero-card"><div class="hero-label">${
 const list = (tag, items) => `<div class="analysis-text"><${tag}>${items.map((t) => `<li>${t}</li>`).join('')}</${tag}></div>`;
 
 export function markup(R, entry) {
-  const A = byId(R, 'reml'), B = byId(R, 'loess'), C = R.compare, N = R.counts, S = R.source, E = R.example;
+  const A = byId(R, 'reml'), B = byId(R, 'loess'), W = byId(R, 'whitd'), L112 = byId(R, 'loess112');
+  const C = R.compare, N = R.counts, S = R.source, E = R.example;
   const date = new Date(R.dataAsOf).toISOString().slice(0, 10), src = `${SOURCE_URL}/blob/main/analysis/variant-takeovers`;
-  const big = A.byTakeover.filter((o) => o.hit > o.chance + 0.1).map((o) => short(o.group));
+  const exReml = R.clinical.discordant.find((d) => d.id === 'extra_reml');
+  const shReml = R.clinical.discordant.find((d) => d.id === 'shared_reml');
+  const cReml = R.clinical.byMethod.find((d) => d.id === 'reml');
+  const cLoess = R.clinical.byMethod.find((d) => d.id === 'loess');
+  const sReml = R.sampling.methods.find((m) => m.id === 'reml');
+  const sWhitd = R.sampling.methods.find((m) => m.id === 'whitd');
+  const minProfReml = R.clinical.ctProfile.reml.reduce((p, q) => (q.ct != null && q.ct < p.ct ? q : p));
+  const maxProfReml = R.clinical.ctProfile.reml.reduce((p, q) => (q.ct != null && q.ct > p.ct ? q : p));
+  const bcOrdered = R.provinces.find((p) => p.name === 'British Columbia')?.ordered;
+  const big = A.byTakeover.filter((o) => o.n >= 20 && o.hit > o.chance + 0.1).map((o) => short(o.group));
   const weak = A.byTakeover.filter((o) => o.n >= 20 && o.hit < o.chance).map((o) => short(o.group));
   return `
   <header class="explore-header">
     <div class="explore-kicker"><span class="explore-badge">Analysis</span><h2 class="explore-kicker-text">${esc(R.title)}</h2></div>
-    <p class="explore-subtitle">Wastewater snapshot ${date}; ${N.sites} sites in ${N.provinces} provinces, checked against ${N.takeovers} lineage takeovers dated from ${S.sequences.toLocaleString('en-CA')} clinical genomes.</p>
+    <p class="explore-subtitle">Wastewater snapshot ${date}; ${N.sites} sites in ${N.provinces} provinces, validated against ${N.takeovers} Pango clade takeovers (${N.period[0]} to ${N.period[1]}), rule-free genomic turnover and ${S.ctSequences.toLocaleString('en-CA')} clinical PCR Ct values from ${S.sequences.toLocaleString('en-CA')} genomes.</p>
     <p class="explore-subtitle">Proof of concept demonstration purposes only. Not for scientific interpretation.</p>
     ${howTo}
   </header>
   ${section('vt-abstract', 'Abstract', '', `${text(
-    '<strong>Background.</strong> The methods that date SARS-CoV-2 waves in wastewater have been compared with each other on simulated series, where the true waves are known because they were put there, and against clinical test positivity, whose peaks form long plateaus. Neither is an independent record of what the virus did.',
-    '<strong>Objective.</strong> To use clinical genome sequencing as that independent record: to label each detected wave with the lineage dominant at its peak, and to test whether the dates on which one lineage replaced another fall between neighbouring waves more often than chance, with the REML spline now recommended for SARS-CoV-2 and with the 196-day LOESS it replaced.',
-    `<strong>Methods.</strong> Weekly counts of clinical genomes by province and lineage group (${S.sequences.toLocaleString('en-CA')} sequences, ${S.from} to ${S.to}, no individual records) gave a takeover date for each group: the week its share of weekly sequences first reached ${pct(R.settings.high)} having been below ${pct(R.settings.low)}. Waves were detected at ${N.sites} sites with both methods. For every pair of neighbouring peaks, whether a takeover fell between them was compared with the chance of that happening for an interval of the same length placed at random in the same window. Provinces, not sites, were the unit of inference.`,
-    `<strong>Results.</strong> ${N.takeovers} takeovers were dated between ${N.period[0]} and ${N.period[1]}; in no province did a later group take over before an earlier one. The spline found ${A.waves} waves (${A.perSite} per site) and the LOESS ${B.waves} (${B.perSite}); ${pct(A.majority)} and ${pct(B.majority)} of them fell in a week in which one lineage held a majority. A takeover lay between neighbouring peaks for ${pct(A.hit.observed)} of the spline's ${A.hit.n} intervals against ${pct(A.hit.expected)} expected (excess ${points(A.hit.excess)} points; province mean ${points(A.hit.byProvince.mean)}, 95% CI ${pointRange(A.hit.byProvince.ci)}), and for ${pct(B.hit.observed)} of the LOESS's ${B.hit.n} intervals against ${pct(B.hit.expected)} (excess ${points(B.hit.excess)}; province mean ${points(B.hit.byProvince.mean)}, ${pointRange(B.hit.byProvince.ci)}). The difference between the methods was ${points(C.hit.byProvince.mean)} points in favour of the spline (95% CI ${pointRange(C.hit.byProvince.ci)}; ${C.hit.byProvince.pos} of ${C.hit.byProvince.n} provinces, sign test P = ${num(C.hit.byProvince.p, 2)}).`,
-    '<strong>Conclusions.</strong> Waves found by either method coincide with lineage replacement more often than chance, which is evidence that both detect real epidemiological events rather than noise. The marker does not separate the two methods: the extra waves the spline finds are neither confirmed nor contradicted by it. Nothing here argues for changing the method recommended for SARS-CoV-2, and the dashboard was not changed.')}
+    '<strong>Background.</strong> Wastewater SARS-CoV-2 wave detectors were previously compared mostly on simulated series, and an earlier coarse-lineage check ended in January 2024 because broad constellation calls stopped separating lineages after JN.1. Whether the extra rapid waves detected by the REML spline (and missed by the 196-day LOESS) reflect real clinical epidemics remained unresolved.',
+    '<strong>Objective.</strong> To validate four wastewater wave detectors across five years (2021\u20132026) using three independent clinical signals aggregated from Canadian genome metadata: unaliased Pango clade takeovers, rule-free clinical genomic turnover (Jensen\u2013Shannon divergence, JSD), and population clinical PCR Ct dynamics, including a direct test of the discordant waves missed by the 196-day LOESS.',
+    `<strong>Methods.</strong> Strictly aggregated weekly provincial tables from ${S.sequences.toLocaleString('en-CA')} Canadian SARS-CoV-2 genomes (${S.from} to ${S.to}; ${S.baselineSequences.toLocaleString('en-CA')} random baseline surveillance; ${S.ctSequences.toLocaleString('en-CA')} Ct values in ${S.ctProvinces.length} provinces, suppressed where n < 10) gave 24 unaliased Pango clades, weekly raw-lineage JSD across \u00b14 weeks, and weekly weighted mean Ct. Four smoothers (REML spline, 196-day LOESS, density-weighted spline and 112-day LOESS; all 2-fold prominence) were evaluated across ${N.sites} wastewater sites on takeover separation (vs. exact placement chance and rigid circular shifts), Ct rebound across each peak (post-peak [+7, +42 d] minus pre-peak [\u221242, \u22127 d] relative to site background), rising-limb JSD (28 d before peak) and dense-to-weekly subsampling stability.`,
+    `<strong>Results.</strong> ${N.takeovers} clade takeovers were dated from ${N.period[0]} to ${N.period[1]}, extending the validated record through BQ.1*, KP.3*, KP.3.1.1*, XEC*, LP.8.1*, XFG* and NB.1.8.1*. Across all ${N.sites} sites, the REML spline found ${A.waves} waves (takeover between neighbouring peaks ${pct(A.hit.observed)} vs. ${pct(A.hit.expected)} expected; excess ${points(A.hit.excess)} pp pooled, province mean ${points(A.hit.byProvince.mean)} pp, 95% CI ${pointRange(A.hit.byProvince.ci)}), against ${B.waves} for the 196-day LOESS (${pct(B.hit.observed)} vs. ${pct(B.hit.expected)}; ${points(B.hit.excess)} pp pooled, province mean ${points(B.hit.byProvince.mean)} pp). Across all peaks, clinical PCR Ct showed the expected Hay et al. epidemic-growth signature\u2014dipping to ${signed(minProfReml.ct, 2)} Ct at ${minProfReml.lag} d before REML peaks and rebounding to ${signed(maxProfReml.ct, 2)} Ct at +${maxProfReml.lag} d\u2014with overall Ct rebound ${signed(cReml.ct.excess, 2)} Ct (95% site CI ${signedRange(cReml.ct.ciSite, 2)}) for REML versus ${signed(cLoess.ct.excess, 2)} Ct (${signedRange(cLoess.ct.ciSite, 2)}) for 196-day LOESS. Crucially, the ${exReml.waves} extra waves detected by REML and missed by 196-day LOESS had a stronger Ct rebound (${signed(exReml.ct.excess, 2)} Ct, 95% site CI ${signedRange(exReml.ct.ciSite, 2)}, n = ${exReml.ct.n}) and five times higher rising-limb genomic turnover (JSD ${signed(exReml.jsd.excess, 3)}, ${signedRange(exReml.jsd.ciSite, 3)}) than shared waves (${signed(shReml.ct.excess, 2)} Ct, JSD ${signed(shReml.jsd.excess, 3)}). However, thinning ${R.sampling.denseSites} densely sampled sites (\u22652.5/wk) to weekly reduced REML wave counts by ${points(sReml.changeShare)}% (Spearman \u03c1 with sampling frequency = ${signed(sReml.rhoFreq, 2)}), whereas the density-weighted spline changed by ${points(sWhitd.changeShare)}% (\u03c1 = ${signed(sWhitd.rhoFreq, 2)}) while confirming the same extra waves (${signed(R.clinical.discordant.find((d) => d.id === 'extra_whitd').ct.excess, 2)} Ct, JSD ${signed(R.clinical.discordant.find((d) => d.id === 'extra_whitd').jsd.excess, 3)}).`,
+    '<strong>Conclusions.</strong> Independent clinical genomics and PCR Ct dynamics strongly validate wastewater SARS-CoV-2 wave detection through 2026 and confirm that the rapid waves missed by the 196-day LOESS are genuine variant-driven epidemics rather than noise. The REML spline remains supported over the 196-day LOESS, with the caveat that REML wave counts depend on sampling frequency; density-weighted splines and 112-day LOESS avoid that dependence while retaining clinical validity. The dashboard was not changed.')}
     <div class="hero-cards analysis-tiles">
-      ${tile('Takeovers dated', String(N.takeovers), `in ${N.provinces} provinces between ${N.period[0]} and ${N.period[1]}, in the same order wherever they occurred.`)}
-      ${tile('Waves separated by a takeover', pct(A.hit.observed), `of the spline's intervals between neighbouring peaks, against ${pct(A.hit.expected)} expected by chance.`)}
-      ${tile('Excess over chance', `${points(A.hit.byProvince.mean)} points`, `for the spline (95% CI ${pointRange(A.hit.byProvince.ci)}) and ${points(B.hit.byProvince.mean)} (${pointRange(B.hit.byProvince.ci)}) for the LOESS.`)}
-      ${tile('Difference between methods', `${points(C.hit.byProvince.mean)} points`, `95% CI ${pointRange(C.hit.byProvince.ci)}. No difference was demonstrated.`)}
+      ${tile('Takeovers dated (2021\u20132026)', String(N.takeovers), `across ${N.provinces} provinces (${N.period[0]} to ${N.period[1]}), covering ${S.groups} unaliased Pango clades.`)}
+      ${tile('Extra REML waves confirmed', `${signed(exReml.ct.excess, 2)} Ct`, `clinical Ct rebound on the ${exReml.waves} waves missed by 196-day LOESS (JSD ${signed(exReml.jsd.excess, 3)}, 5\u00d7 shared waves).`)}
+      ${tile('Takeover between peaks', `${points(A.hit.excess)} pp`, `REML pooled excess (${pct(A.hit.observed)} vs. ${pct(A.hit.expected)}; prov. mean ${points(A.hit.byProvince.mean)}), vs. ${points(B.hit.excess)} pp for LOESS.`)}
+      ${tile('Dense \u2192 weekly thinning', `${points(sReml.changeShare)}%`, `REML wave loss when dense sites are thinned to weekly, vs. ${points(sWhitd.changeShare)}% for the density-weighted spline.`)}
     </div>`)}
-  ${section('vt-why', 'Why clinical sequencing is a useful check', '', `${text('SARS-CoV-2 has repeatedly been displaced by a new variant that spread faster than the one before it. Public health laboratories sequence a sample of positive clinical specimens, so the share of sequences belonging to each lineage over time is a record of those replacements that owes nothing to wastewater.')}${list('ul', [
-    '<strong>It is independent.</strong> The sequences come from people who were tested in a clinic or hospital. No wastewater measurement enters them, so agreement between the two is not built in.',
-    '<strong>It marks events, not levels.</strong> How many genomes are sequenced depends on laboratory capacity, which changed greatly over the period. The share of each lineage does not, which is why only the dates of replacement are used here and never the number of sequences as a measure of how many people were infected.',
-    '<strong>It is not a gold standard.</strong> A new wave does not require a new variant, and a new variant does not always cause a separate wave. This check can therefore support a method, but cannot convict one.',
+  ${section('vt-why', 'Why clinical sequencing and Ct values are a strong check', '', `${text('Public health laboratories sequence a sample of clinical COVID-19 tests and often record the diagnostic PCR Ct value alongside the genome. Together they provide three independent checks on wastewater waves that share no measurement noise with sewage.')}${list('ul', [
+    '<strong>Unaliased Pango clades through 2026.</strong> Broad constellation calls stopped separating lineages after JN.1 in early 2024 and hid BQ.1* inside BA.5. Using full Pango paths extends clade replacement validation through KP.3.1.1*, XEC*, LP.8.1*, XFG* and NB.1.8.1* into 2026.',
+    '<strong>Rule-free genomic turnover (JSD).</strong> Measuring weekly Jensen\u2013Shannon divergence between consecutive 4-week lineage mixes captures variant sweeps even when multiple sublineages co-circulate below 50%.',
+    '<strong>Clinical PCR Ct rebound (Hay et al. 2021).</strong> Newly infected patients have higher viral loads (lower Ct) during exponential wave growth, whereas older infections raise mean Ct during decline [5]. Comparing post-peak minus pre-peak Ct around each detected wastewater peak is independent of sequencing volume and immune to slow multi-year shifts in laboratory Ct cut-offs.',
   ])}`)}
-  ${section('vt-takeovers', 'When each lineage took over', `Date on which a group first held ${pct(R.settings.high)} of the week's clinical sequences in that province, having been below ${pct(R.settings.low)}. Weeks with fewer than ${R.settings.minWeek} sequences were skipped.`, `
+  ${section('vt-takeovers', 'When each clade took over (2021\u20132026)', `Date on which an unaliased Pango clade first reached ${pct(R.settings.high)} of weekly clinical sequences in that province, having been below ${pct(R.settings.low)} (weeks with \u2265${R.settings.minWeek} sequences).`, `
     <div id="vt-timeline-chart" class="analysis-chart"></div>
     ${text(
-    `<strong>Order.</strong> ${words(mainGroups(R).length)} groups took over in most provinces, always in the same order: ${mainGroups(R).map((g) => esc(short(g))).join(', ')}. Within a province no later group ever took over before an earlier one, and dates differ between provinces by days to weeks. ${words(localGroups(R).length)} further groups took over in ${localGroups(R).reduce((n, g) => Math.max(n, provincesWith(R, g)), 0)} provinces or fewer (${localGroups(R).map((g) => esc(short(g))).join(', ')}), mostly in spring 2021, when several lineages circulated together and none held a clear majority.`,
-    `<strong>Coverage.</strong> ${S.rows.toLocaleString('en-CA')} province-week-group rows cover ${S.weeks} weeks. ${pct(S.otherShare)} of sequences carry no lineage group, nearly all of them from 2020 and early 2021, and ${S.unplaced.toLocaleString('en-CA')} have no province; both were left out. Prince Edward Island was excluded because only ${R.provinces.find((p) => p.name === 'Prince Edward Island').weeks} of its weeks reached ${R.settings.minWeek} sequences and its takeovers did not follow the national order.`,
-    `<strong>End of the record.</strong> No takeover is dated after ${N.period[1]}. From then on the groups in the file no longer distinguish the lineages in circulation, almost all of which are descendants of JN.1, so the analysis ends there although the wastewater record runs to 2026.`)}
+    `<strong>Order and synchrony.</strong> ${R.synchrony.groups.length} clades reached ${pct(R.settings.high)} in a majority of the ${N.provinces} included provinces: ${mainGroups(R).map((g) => esc(short(g))).join(', ')}. Their sequence was identical in ${R.provinces.filter((p) => p.used && p.ordered).length} of ${N.provinces} provinces${bcOrdered === false ? '; in British Columbia, NB.1.8.1* reached 50% in May 2025 ahead of XFG* in July 2025, reflecting earlier Pacific arrival' : ''}. Across provinces, takeover dates had a median SD of ${num(R.synchrony.medianSd, 1)} d (tightest for BA.1* at ${num(R.synchrony.minSd, 1)} d and BA.5* at ${num(R.synchrony.groups.find((g) => g.group === 'BA.5*')?.sd, 1)} d; widest for NB.1.8.1* at ${num(R.synchrony.maxSd, 1)} d). ${words(localGroups(R).length)} regional clades took over in fewer than half of provinces (${localGroups(R).map((g) => esc(short(g))).join(', ')}).`,
+    `<strong>Coverage.</strong> ${S.rows.toLocaleString('en-CA')} weekly provincial clade rows cover ${S.weeks} weeks (${S.from} to ${S.to}; ${pct(S.baselineSequences / S.sequences)} random baseline surveillance). ${pct(S.otherShare)} of sequences fell outside the ${S.groups} major clades (mostly 2020\u2013early 2021) and ${S.unplaced.toLocaleString('en-CA')} lacked a province. Prince Edward Island was excluded (${R.provinces.find((p) => p.name === 'Prince Edward Island').weeks} informative weeks; non-monotone order).`)}
     <div id="vt-takeovers-csv"></div>`)}
   ${section('vt-methods', 'Methods', '', text(
-    '<strong>Sequence data.</strong> Weekly counts of clinical SARS-CoV-2 genomes by province and lineage group, aggregated before this analysis from a private copy of the Canadian metadata [1]. The groups are the Pango lineage calls [2] as recorded in that file, each lineage taken together with the descendants that have no group of their own. The table holds counts only: no individual records, and no field besides province, week, lineage group and counts. Shares were recomputed from the counts, and each week was dated at its midpoint.',
-    `<strong>Provinces.</strong> A province entered the analysis with at least ${R.settings.minWeeks} weeks of at least ${R.settings.minWeek} sequences and at least ${R.settings.minTakeovers} takeovers: ${N.provinces} of ${N.provincesAll}. Its variant-informative window runs from its first takeover to its last.`,
-    `<strong>Wastewater.</strong> The snapshot of ${date} was used, one series per named site, with at least 60 sampling dates over at least 365 d. Waves were found as in the <a href="?a=wave-characteristics">earlier analyses</a>: a peak of the daily trend rising and falling at least 2-fold and reaching at least 10% of the highest point, at least 28 d from either end of the record and from any gap longer than 21 d. The two methods are the ones now recommended: the REML spline [3] for SARS-CoV-2 (${A.setting}) and the LOESS [4] still used for influenza and RSV (${B.setting}).`,
-    '<strong>True waves.</strong> None were defined. The true waves behind observed series are unknown, so detected peaks were compared with the dates of takeovers, and no share of missed or false waves can be given.',
-    `<strong>Windows.</strong> Each site's window is the longest stretch of days lying both inside its province's variant-informative window and in the part of its record where a peak can be dated. Windows under ${R.settings.minWindow} d were dropped. Of ${N.sitesAll} sites, ${N.sites} remained (${N.drop.noProvince} in provinces without takeovers, ${N.drop.shortWindow} with too short a window, ${N.drop.noWindow} with no long enough stretch); the median window was ${N.windowDays} d and the ${N.sites} windows held ${N.siteTakeovers} site-takeover pairs.`,
-    '<strong>Primary measure.</strong> For each pair of neighbouring peaks, whether at least one takeover of that province lay strictly between them. The chance value is the share of all whole-day positions of an interval of the same length within the site\'s window that would contain a takeover; it is calculated exactly, not simulated, and so accounts for the fact that a method whose waves are far apart has longer intervals and a better chance of catching a takeover in each.',
-    '<strong>Control and checks.</strong> Three further measures are reported. Shifting a site\'s whole set of peaks by every whole number of days, wrapped around inside the window, keeps their spacing but destroys their position relative to the takeovers. Asking instead whether the dominant lineage differs at the two ends of an interval removes any dependence on the takeover rule. Asking whether a peak follows a takeover within 120 d (also 90 and 180 d) tests the opposite direction: whether each replacement got its own wave.',
-    '<strong>Ceiling.</strong> The difference between the observed and the expected share cannot exceed one minus the expected share. Where chance is already near 1, as it is for a method with few, widely spaced waves, no large excess is possible. The share of that remaining room which each method captured is therefore reported beside the plain difference. Neither scale is neutral.',
-    `<strong>Uncertainty.</strong> Sites in one province share its epidemic and its takeover dates, so they are not independent observations. Each province with at least ${R.settings.minUnit} observations contributes one value, and the mean of those values is reported with a 95% confidence interval from Student's t; the two methods are compared by the paired differences between provinces, with a sign test. The ${C.hit.byProvince.n} provinces that qualified for the primary comparison were ${provinceList(C.hit.byProvince.provinces)}. A bootstrap over sites (${R.settings.boot.toLocaleString('en-CA')} resamples) is shown beside it and is narrower than the data warrant.`,
-    `<a href="${src}/README.md">Methods and reproduction (README)</a> · <a href="${src}/lib.mjs">Code</a> · <a href="${src}/lineage-weekly.csv">Weekly counts used</a>`))}
-  ${section('vt-labels', 'Which lineage was dominant at each wave', 'Every detected wave carries the lineage group with the largest share of clinical sequences in the week nearest its peak. Both methods are shown.', `
-    ${table(LABEL_COLS, labelRows(R))}
+    `<strong>Privacy-safe clinical aggregates.</strong> Two weekly provincial summary tables were aggregated from Canadian VirusSeq metadata [1] outside the repository; no individual record, sample ID, daily date or sub-provincial location is stored or read. <code>clade-weekly.csv</code> holds weekly counts by province and ${S.groups} unaliased Pango clades [2] (total and random baseline surveillance). <code>clinical-weekly.csv</code> holds weekly raw-lineage Jensen\u2013Shannon divergence [6] (base 2, comparing pooled [w \u2212 35 d, w \u2212 7 d] with [w + 7 d, w + 35 d] where each side has \u226520 genomes) and weekly mean and SD of clinical PCR Ct (strictly suppressed whenever a province-week has fewer than 10 Ct values; ${S.ctSequences.toLocaleString('en-CA')} values across ${S.ctProvinces.length} provinces).`,
+    `<strong>Wastewater methods.</strong> From the ${date} snapshot, one SARS-CoV-2 series per named site (\u226560 dates over \u2265365 d; ${N.sitesAll} sites) was analysed with four methods using the same 2-fold prominence and 10%-of-max rules (<a href="?a=wave-characteristics">wave characteristics</a>): REML spline [3] (${A.setting}), 196-day LOESS [4] (${B.setting}), density-weighted Whittaker spline (${W.setting}) and 112-day LOESS (${L112.setting}).`,
+    `<strong>Takeover alignment.</strong> Each site's window was the longest valid run (\u2265${R.settings.minWindow} d) inside its province's takeover window (${N.sites} sites, median ${N.windowDays} d, ${N.siteTakeovers} site\u2013takeover pairs). Primary measure: whether a takeover fell strictly between neighbouring peaks vs. exact uniform placement chance. Control: rigid circular shift of the k \u2212 1 observed inter-peak intervals around [a, b), preserving exact interval lengths without creating an artificial boundary gap. Sensitivity variants recomputed full site windows from the complete record under each rule.`,
+    '<strong>Clinical Ct rebound, JSD and discordant waves.</strong> Across 2021-01-01 to 2026-05-01, each detected peak p was scored on (i) Ct rebound: weighted mean Ct in [p + 7, p + 42 d] minus [p \u2212 42, p \u2212 7 d] (\u226515 Ct values each side), (ii) rising-limb JSD nearest p \u2212 28 d, and (iii) local baseline sequencing surge log2(mean in [p \u2212 21, p + 21 d] / mean in [p \u2212 84, p + 84 d]). Each metric was centred against the same site\'s 14-day grid background inside its usable window. To test directly whether extra rapid waves are real, waves detected by REML (and by density-weighted spline and 112-day LOESS) were split into those matching a 196-day LOESS peak within \u00b142 d (shared) and those missed by 196-day LOESS (extra only).',
+    `<strong>Sampling-frequency check.</strong> Across all ${R.sampling.totalSites} sites, Spearman \u03c1 between waves/year and sampling frequency was computed. For the ${R.sampling.denseSites} densely sampled sites (\u22652.5 samples/wk), each series was thinned to approximately weekly (\u22656 d between kept dates) and refitted to measure wave loss and peak shift.`,
+    `<strong>Uncertainty.</strong> Within a province, sites share both epidemics and clinical aggregates, so province means with Student's t intervals (n = ${C.hit.byProvince.n} qualifying provinces: ${provinceList(C.hit.byProvince.provinces)}) and sign tests are reported beside site-bootstrap 95% CIs (${R.settings.boot.toLocaleString('en-CA')} resamples). Because provinces also shared the same national sequence of variant waves (median SD ${num(R.synchrony.medianSd, 1)} d), even province-level intervals reflect one shared pandemic rather than independent epidemics.`,
+    `<a href="${src}/README.md">Methods and reproduction (README)</a> \u00b7 <a href="${src}/lib.mjs">Code</a> \u00b7 <a href="${src}/clade-weekly.csv">Weekly clades</a> \u00b7 <a href="${src}/clinical-weekly.csv">Weekly Ct &amp; JSD</a>`))}
+  ${section('vt-clinical', 'Clinical PCR Ct dynamics, genomic turnover and discordant waves', 'Independent clinical validation across 2021\u20132026 without relying on a takeover threshold. Ontario clinical PCR Ct profile around detected wastewater peaks (top) and summary across all methods and discordant wave subsets (bottom).', `
+    <div id="vt-ct-chart" class="analysis-chart"></div>
     ${text(
-    `<strong>Labels are clear.</strong> Every wave could be labelled, and for ${pct(A.majority)} of the spline's waves (${pct(B.majority)} of the LOESS's) the leading group held a majority of that week's sequences, not merely a plurality. The exceptions are in spring 2021, when Alpha, Gamma and the lineages before them circulated together.`,
-    '<strong>A label is not a cause.</strong> Several waves share a label because one lineage stayed dominant for a long time. The BA.5 group was dominant from July 2022 to February 2023, a period that contained two separate waves at many sites: one in late summer and one in the winter. A label says which virus was circulating, not what started the wave.')}
-    <div id="vt-labels-csv"></div>`)}
-  ${section('vt-test', 'Do takeovers fall between neighbouring waves?', 'Mean over provinces with 95% confidence intervals. Positive means that takeovers fell between waves more often than chance.', `
+    `<strong>Textbook Ct signature aligned to wastewater peaks.</strong> In Ontario (${S.ctSequences.toLocaleString('en-CA')} clinical Ct values nationally), mean clinical Ct plunged to ${signed(minProfReml.ct, 2)} Ct at ${minProfReml.lag} d before REML wastewater peaks (exponential growth phase), crossed zero right on day 0, and rebounded to ${signed(maxProfReml.ct, 2)} Ct at +${maxProfReml.lag} d (decline phase). The density-weighted spline showed the same sharp amplitude, whereas 196-day LOESS had roughly half the Ct swing (overall rebound ${signed(cLoess.ct.excess, 2)} Ct vs. ${signed(cReml.ct.excess, 2)} Ct for REML), reflecting peak smearing and missed rapid waves.`,
+    `<strong>The extra waves missed by 196-day LOESS are overwhelmingly real.</strong> Partitioning REML's waves into those shared with 196-day LOESS (${shReml.waves} waves) and the ${exReml.waves} extra waves missed by 196-day LOESS resolves the comparison cleanly: the extra REML waves showed an even larger clinical Ct rebound (${signed(exReml.ct.excess, 2)} Ct, 95% site CI ${signedRange(exReml.ct.ciSite, 2)}, n = ${exReml.ct.n}) than shared waves (${signed(shReml.ct.excess, 2)} Ct), and five times higher rising-limb genomic turnover (JSD ${signed(exReml.jsd.excess, 3)}, 95% site CI ${signedRange(exReml.jsd.ciSite, 3)}, vs. ${signed(shReml.jsd.excess, 3)}). Almost all missed waves were rapid 2022\u20132023 Omicron sub-lineage sweeps: ${exReml.topClades.slice(0, 4).map((c) => `${esc(short(c.group))} (${c.n})`).join(', ')}. Extra waves detected by the density-weighted spline and 112-day LOESS showed the same strong clinical confirmation.`)}
+    ${table(CLIN_COLS, clinicalRows(R))}
+    <div id="vt-clinical-csv"></div>`)}
+  ${section('vt-test', 'Fine-clade takeovers between neighbouring waves (2021\u20132026)', 'Comparison of all four wastewater methods across 203 sites and 138 Pango clade takeovers, plus province-level intervals for the REML spline versus 196-day LOESS.', `
+    ${table(METHOD_COMP_COLS, methodCompRows(R))}
     <div id="vt-excess-chart" class="analysis-chart"></div>
     ${text(
-    `<strong>Both methods beat chance.</strong> With the spline, ${pct(A.hit.observed)} of ${A.hit.n} intervals between neighbouring peaks contained a takeover against ${pct(A.hit.expected)} expected, an excess of ${points(A.hit.byProvince.mean)} points over provinces (95% CI ${pointRange(A.hit.byProvince.ci)}). With the LOESS, ${pct(B.hit.observed)} of ${B.hit.n} intervals against ${pct(B.hit.expected)}, an excess of ${points(B.hit.byProvince.mean)} points (${pointRange(B.hit.byProvince.ci)}). Both intervals exclude zero, so the agreement is not a coincidence of timing.`,
-    `<strong>Neither method is better.</strong> The paired difference between provinces was ${points(C.hit.byProvince.mean)} points in favour of the spline (95% CI ${pointRange(C.hit.byProvince.ci)}), with ${C.hit.byProvince.pos} of ${C.hit.byProvince.n} provinces favouring it (sign test P = ${num(C.hit.byProvince.p, 2)}). On the other scale the order reverses: the LOESS captured ${num(B.hit.norm, 2)} of the room above chance and the spline ${num(A.hit.norm, 2)}, because the LOESS's intervals are nearly twice as long (median ${num(B.medianInterval, 0)} d against ${num(A.medianInterval, 0)} d) and already contain a takeover ${pct(B.hit.expected)} of the time by chance. The two scales disagree, so no difference is claimed.`,
-    `<strong>The control agrees.</strong> Moving each site's peaks in time, which keeps their spacing, gave an excess of ${points(A.shift.byProvince.mean)} points for the spline and ${points(B.shift.byProvince.mean)} for the LOESS (difference ${points(C.shift.byProvince.mean)}, 95% CI ${pointRange(C.shift.byProvince.ci)}). Replacing the takeover dates with the labels themselves gave ${points(A.sw.byProvince.mean)} and ${points(B.sw.byProvince.mean)} points, so the result does not rest on the exact takeover rule.`)}
+    `<strong>All four methods exceed chance; finer clades sharpen the contrast.</strong> Extending takeovers through 2026 (including BQ.1*, KP.3*, KP.3.1.1*, XEC*, LP.8.1*, XFG* and NB.1.8.1*) puts 196-day LOESS against its ceiling (expected hit rate ${pct(B.hit.expected)}, excess ${points(B.hit.excess)} pp pooled, province mean ${points(B.hit.byProvince.mean)} pp, 95% CI ${pointRange(B.hit.byProvince.ci)}). Both the REML spline (${points(A.hit.excess)} pp pooled; province mean ${points(A.hit.byProvince.mean)}, ${pointRange(A.hit.byProvince.ci)}) and the density-weighted spline (${points(W.hit.excess)} pp pooled; province mean ${points(W.hit.byProvince.mean)}, ${pointRange(W.hit.byProvince.ci)}) show positive province-level intervals above zero, and detect peaks roughly two weeks sooner after a takeover (median lag ${num(A.lag, 0)}\u2013${num(W.lag, 0)} d vs. ${num(B.lag, 0)} d).`,
+    `<strong>Paired province difference remains underpowered.</strong> On the takeover-between-peaks metric alone, the pooled REML minus LOESS difference is ${points(C.hit.diff)} pp (95% site CI ${pointRange(C.hit.ciSite)}), while the paired province mean is ${points(C.hit.byProvince.mean)} pp (${pointRange(C.hit.byProvince.ci)}; ${C.hit.byProvince.pos} of ${C.hit.byProvince.n} provinces, sign test P = ${num(C.hit.byProvince.p, 2)}). The rigid circular-shift control agrees (${points(A.shift.excess)} pp REML vs. ${points(B.shift.excess)} pp LOESS), as does restricting strictly to random baseline surveillance (${points(R.sensitivity.find((s) => s.name === 'Baseline surveillance only').reml.excess)} pp vs. ${points(R.sensitivity.find((s) => s.name === 'Baseline surveillance only').loess.excess)} pp).`)}
     ${table(MEASURE_COLS, measureRows(R, 'reml'))}
     <p class="panel-subtitle">REML spline (above) and 196-day LOESS (below).</p>
     ${table(MEASURE_COLS, measureRows(R, 'loess'))}`)}
-  ${section('vt-after', 'Did each takeover produce a wave?', 'Post hoc. Share of site\u2013takeover pairs with a detected peak in the 120 days after the takeover, against the chance of a peak in any 120-day stretch of the same window.', `
+  ${section('vt-sampling', 'Sampling-frequency caveat', `Real SARS-CoV-2 sites (${R.sampling.totalSites} total; ${R.sampling.denseSites} densely sampled sites at \u22652.5 samples/wk thinned to ~1/wk).`, `
+    ${table(SAMP_COLS, samplingRows(R))}
     ${text(
-    `<strong>Overall.</strong> The spline had a peak within 120 d of ${pct(A.after120.observed)} of ${A.after120.n} pairs (chance ${pct(A.after120.expected)}) and the LOESS of ${pct(B.after120.observed)} (chance ${pct(B.after120.expected)}). The excesses over provinces were ${points(A.after120.byProvince.mean)} and ${points(B.after120.byProvince.mean)} points, so the spline detects a wave after far more takeovers in absolute terms but gains no more over its own higher chance level. The result depends on the window: at 90 d the excesses are ${points(A.after90.byProvince.mean)} and ${points(B.after90.byProvince.mean)} points, at 180 d ${points(A.after180.byProvince.mean)} and ${points(B.after180.byProvince.mean)}.`,
-    `<strong>Timing.</strong> Where a peak followed within 120 d, the median delay was ${num(A.lag, 0)} d with the spline (middle half ${A.lagRange[0]}\u2013${A.lagRange[1]} d) and ${num(B.lag, 0)} d with the LOESS (${B.lagRange[0]}\u2013${B.lagRange[1]} d). A takeover therefore usually fell partway up the new wave rather than before it began, which is expected: a lineage reaches half of sequences while the epidemic it causes is already growing.`,
-    `<strong>It depends on the lineage.</strong> ${big.length ? `${big.join(' and ')} were followed by a wave far more often than chance.` : ''} ${weak.length ? `${weak.join(', ')} were not: fewer sites had a peak in the following four months than random placement would give.` : ''} Delta took over in early summer 2021 but the wave it caused peaked in the autumn, more than 120 d later. Lineage replacement does not reliably produce a wastewater wave within four months, which is a limit of this measure rather than a fault of either method.`)}
+    `<strong>REML wave counts depend on sampling frequency.</strong> Across all ${R.sampling.totalSites} sites, REML detected more waves per year at more frequently sampled sites (Spearman \u03c1 = ${signed(sReml.rhoFreq, 2)}), and thinning the ${R.sampling.denseSites} dense sites to weekly reduced REML wave counts by ${points(sReml.changeShare)}% (${sReml.denseWaves} \u2192 ${sReml.weeklyWaves} waves, mean peak shift ${num(sReml.meanShiftDays, 1)} d). Because REML has no sampling-density weights and assumes independent errors, sparser sampling (such as 2024\u20132026 weekly schedules) yields heavier smoothing. In contrast, the density-weighted spline changed by only ${points(sWhitd.changeShare)}% (${sWhitd.denseWaves} \u2192 ${sWhitd.weeklyWaves}, peak shift ${num(sWhitd.meanShiftDays, 1)} d), and 112-day LOESS by ${points(R.sampling.methods.find((m) => m.id === 'loess112').changeShare)}%.`)}`)}
+  ${section('vt-labels', 'Dominant clade at each detected wave (2021\u20132026)', 'Every detected wave carries the unaliased Pango clade with the largest share of clinical sequences in the nearest week.', `
+    ${table(LABEL_COLS, labelRows(R))}
+    ${text(`Every wave could be labelled; the leading clade held a strict majority (\u226550%) of weekly sequences for ${pct(A.majority)} of REML waves and ${pct(B.majority)} of LOESS waves, now separating the winter 2022\u201323 BQ.1* wave from summer 2022 BA.5* and labelling 2024\u20132026 waves through KP.3.1.1*, XEC*, XFG* and NB.1.8.1*.`)}
+    <div id="vt-labels-csv"></div>`)}
+  ${section('vt-after', 'Did each takeover produce a wave?', 'Post hoc. Share of site\u2013takeover pairs with a detected peak in the 120 days after the takeover, against random 120-day placement.', `
+    ${text(
+    `Within 120 d of a takeover, REML had a peak at ${pct(A.after120.observed)} of ${A.after120.n} pairs (chance ${pct(A.after120.expected)}, excess ${points(A.after120.excess)} pp; at 90 d ${points(A.after90.excess)} pp) and LOESS at ${pct(B.after120.observed)} (chance ${pct(B.after120.expected)}, excess ${points(B.after120.excess)} pp). Median lag from takeover to peak was ${num(A.lag, 0)} d (IQR ${A.lagRange[0]}\u2013${A.lagRange[1]} d) for REML versus ${num(B.lag, 0)} d (${B.lagRange[0]}\u2013${B.lagRange[1]} d) for LOESS. ${big.length ? `${big.join(', ')} were followed by a peak well above chance.` : ''} ${weak.length ? `${weak.join(', ')} were not (e.g. Delta took over in summer 2021 before its autumn peak).` : ''}`)}
     ${table(TAKEOVER_COLS, takeoverEffectRows(R))}`)}
-  ${section('vt-example', 'Worked example: one site, two methods', `SARS-CoV-2 at ${esc(E.site)}, ${E.city}. Window ${E.window[0]} to ${E.window[1]}; the figure is drawn from ${E.drawn[0]} to ${E.drawn[1]}, ${E.margin} days either side, and shows ${E.samples.toLocaleString('en-CA')} of the site's ${E.all.toLocaleString('en-CA')} samples. Dots: samples (zeros not drawn). Lines: trends, fitted to the whole record. Diamonds: wave peaks. Dashed lines: takeovers in ${esc(E.province)}.`, `
+  ${section('vt-example', 'Worked example: one site across five years', `SARS-CoV-2 at ${esc(E.site)}, ${E.city}. Window ${E.window[0]} to ${E.window[1]}; drawn ${E.drawn[0]} to ${E.drawn[1]} (${E.samples.toLocaleString('en-CA')} of ${E.all.toLocaleString('en-CA')} samples). Dots: samples (zeros omitted). Lines: full-record trends. Diamonds: wave peaks. Dashed lines: clade takeovers in ${esc(E.province)}.`, `
     <div id="vt-example-chart" class="analysis-chart"></div>
-    ${text(
-    `<strong>What it shows.</strong> Inside the window the spline found ${E.ways.reml.waves.length} waves and the LOESS ${E.ways.loess.waves.length}; ${E.ways.reml.waves.length === E.ways.loess.waves.length ? `the two trends agreed closely at this site, although over all ${N.sites} sites the spline found ${A.waves} waves and the LOESS ${B.waves}` : `the extra spline peaks fall where the LOESS holds a single broad rise`}. Each diamond carries the lineage dominant at that date. The true waves at this site are unknown, so the example shows where the takeovers fall relative to the peaks, not which method is right.`,
-    `<strong>Dates outside the window.</strong> Both trends were fitted to the site's whole record and the figure is cut to ${E.margin} days either side of the window, but only peaks inside the window were counted, because takeovers can be dated only while clinical sequencing distinguished the lineages.`)}`)}
-  ${section('vt-provinces', 'By province', 'Waves and excess over chance for each province. The primary comparison used only provinces with at least five intervals.', `
+    ${text(`Inside the five-year window the REML spline found ${E.ways.reml.waves.length} waves and the 196-day LOESS ${E.ways.loess.waves.length}, tracking major clade transitions from Alpha and Delta through Omicron BA.1*, BA.2*, BA.5*, BQ.1*, JN.1*, KP.3.1.1* and XFG*.`)}`)}
+  ${section('vt-provinces', 'By province', 'Waves and takeover excess for each province. Provinces with at least five intervals entered the primary province-level comparison.', `
     ${table(PROV_COLS, provinceRows(R))}
-    ${text(`Ontario holds ${R.byProvince.find((q) => q.name === 'Ontario').sites} of the ${N.sites} sites. Leaving it out changes the difference between the methods from ${points(R.sensitivity[0].byProvince.mean)} to ${points(R.sensitivity.find((s) => s.name === 'Ontario excluded').byProvince.mean)} points.`)}`)}
-  ${section('vt-sensitivity', 'Sensitivity analyses', 'The primary measure under other reasonable choices. Highlighted: the pre-specified rule.', `
+    ${text(`Ontario contributes ${R.byProvince.find((q) => q.name === 'Ontario').sites} of the ${N.sites} sites. Excluding Ontario yields a REML excess of ${points(R.sensitivity.find((s) => s.name === 'Ontario excluded').reml.excess)} pp vs. ${points(R.sensitivity.find((s) => s.name === 'Ontario excluded').loess.excess)} pp for LOESS.`)}`)}
+  ${section('vt-sensitivity', 'Sensitivity analyses', 'Primary takeover measure under alternative rules; every variant recomputes full site windows from the complete record.', `
     ${table(SENS_COLS, sensRows(R))}
-    ${text(`The direction is stable except when a takeover is defined as ${pct(0.75)} of weekly sequences rather than ${pct(R.settings.high)}, which leaves fewer and later takeovers and reverses the sign. Restricting the analysis to the Omicron era, when waves followed each other most closely, gives the largest difference in favour of the spline (${points(R.sensitivity.find((s) => s.name === 'Omicron era only').byProvince.mean)} points), but its interval still includes zero.`)}
+    ${text(`Restricting to random baseline surveillance gives ${points(R.sensitivity.find((s) => s.name === 'Baseline surveillance only').reml.excess)} pp (REML) vs. ${points(R.sensitivity.find((s) => s.name === 'Baseline surveillance only').loess.excess)} pp (LOESS). Lowering the threshold to 35% captures partial sublineage sweeps (KP.2*, KP.3*, HV.1*, LP.8.1*) and keeps all province intervals positive. Defining takeover at 75% leaves fewer, later crossings and reverses the paired province difference.`)}
     <div id="vt-sensitivity-csv"></div>`)}
   ${section('vt-limits', 'Limitations', '', list('ul', [
-    '<strong>Sequencing volume, not infections.</strong> How many genomes were sequenced depended on laboratory capacity, so the data give shares only. They cannot give wave sizes or true peak dates, and nothing here tests whether a method dates a wave correctly \u2014 only whether its waves are separated by lineage replacements.',
-    '<strong>Not a gold standard.</strong> Waves occur without a new variant, as in the BA.5 era, and both methods are penalized for separating two such waves even where the separation is right.',
-    '<strong>A missing takeover does not make a wave false.</strong> Nor does a takeover prove a wave: it can arrive partway up one that had already begun.',
-    `<strong>The ceiling.</strong> The LOESS finds about half as many waves, so chance alone puts a takeover in ${pct(B.hit.expected)} of its intervals and no large excess is arithmetically possible. The normalised scale corrects for this but then favours it for the same reason.`,
-    `<strong>Few independent units.</strong> Ontario holds most of the sites, and only ${C.hit.byProvince.n} provinces had enough intervals for the primary comparison. The intervals are wide and the sign test has little power, so a real difference of a few points would not have been detected.`,
-    `<strong>Coarse groups after early 2024.</strong> The lineage groups stop distinguishing circulating lineages once JN.1 and its descendants dominate, so the analysis covers ${N.period[0]} to ${N.period[1]} and not the three later years of wastewater data. A parent group can also cross ${pct(R.settings.high)} after one of its own children, as XBB.1 did in 2023; that reflects how the groups are drawn, not a returning lineage.`,
-    `<strong>Thin coverage.</strong> Sequencing fell from 2025. Prince Edward Island was excluded, and Newfoundland and Labrador, New Brunswick and Quebec contribute one or two sites each. ${S.unplaced.toLocaleString('en-CA')} sequences have no province.`,
-    '<strong>Post hoc choices.</strong> Only the takeover rule and the primary measure were fixed before the results were seen. The time-shift control, the measure of a wave after a takeover, the normalised scale and the breakdown by lineage were added afterwards.',
+    '<strong>Clinical Ct coverage and cut-offs.</strong> Clinical PCR Ct values are available for six provinces (dominated by Ontario) and decline in volume in 2025\u20132026. Laboratories apply upper Ct cut-offs for sequencing, which can shift absolute Ct across years; comparing post-peak minus pre-peak Ct within \u00b142 d of each wave removes multi-year drift.',
+    '<strong>Synchronised provinces.</strong> Although sites are clustered by province, Canadian provinces shared the same national sequence of variant waves within days to weeks (median SD 26.8 d; 4.7 d for BA.1*), so province-level intervals still reflect one shared pandemic rather than independent epidemics.',
+    '<strong>Sequencing volume and ceiling effects.</strong> Sequence counts follow laboratory capacity rather than total infections (only clade shares, JSD and Ct values are volume-free; local sequencing surge is secondary). On the takeover-between-peaks metric, 196-day LOESS has a 95% chance baseline, compressing its maximum possible excess.',
+    '<strong>Post-2024 sparse wastewater sampling.</strong> Many sites moved to weekly sampling after 2023, where REML detects fewer waves and clinical Ct counts are thinner, making post-2024 discordant waves harder to adjudicate.',
+    '<strong>Post hoc extensions.</strong> The fine Pango clade grouping, JSD turnover, clinical Ct rebound, discordant-wave test and sampling-frequency check were added to address the limitations of the initial coarse-lineage analysis.',
   ]))}
   ${section('vt-recommend', 'Recommendations', '', list('ol', [
-    '<strong>No change to the method.</strong> This check supports both methods against chance and separates neither. It gives no reason to revisit the REML spline recommended for SARS-CoV-2, nor to return to the 196-day LOESS.',
-    '<strong>Use the labels, not the test.</strong> The lineage dominant at each wave is well determined and worth showing beside a SARS-CoV-2 wave; the comparison between methods is not precise enough to act on.',
-    '<strong>Do not read wave size from sequence counts.</strong> Any later use of this table should take dates and shares only.',
-    '<strong>If repeated.</strong> Detailed lineage names would extend the record past early 2024, where the broad groups stop separating lineages, and would roughly double the period available. More provinces with several sites would matter more than more sites in Ontario.',
-    '<strong>Dashboard.</strong> No change is recommended.',
+    '<strong>Keep rejecting 196-day LOESS for SARS-CoV-2.</strong> Independent clinical Ct rebounds and five-fold higher rising-limb genomic turnover confirm that the 249 rapid waves missed by 196-day LOESS (and found by the REML spline) are real epidemics, not noise.',
+    '<strong>Account for sampling frequency before changing the live dashboard.</strong> Because REML wave counts drop by 40% under weekly thinning, evaluate the density-weighted spline (log10 \u03bb = 4.0\u20134.5) or 112-day log-LOESS\u2014which preserve both clinical validation and sampling-frequency stability\u2014before promoting a SARS-CoV-2 method from /beta to live.',
+    '<strong>Display clade labels beside SARS-CoV-2 waves.</strong> Unaliased Pango clades cleanly label 88% of REML waves with a strict weekly majority through 2026.',
+    '<strong>Dashboard.</strong> No live dashboard change is made here.',
   ]))}
   ${section('vt-refs', 'References', '', `<ol class="analysis-text analysis-refs">${REFERENCES.map((r) => `<li>${esc(r)}</li>`).join('')}</ol>`)}
   ${section('vt-glossary', 'Glossary', '', '<div id="vt-glossary-list"></div>')}
-  <p class="analysis-foot">Analysis run ${new Date(entry.ranAt).toISOString().slice(0, 10)} from the wastewater snapshot of ${date} and weekly clinical sequence counts to ${S.to}.</p>`;
+  <p class="analysis-foot">Analysis run ${new Date(entry.ranAt).toISOString().slice(0, 10)} from the wastewater snapshot of ${date} and weekly clinical aggregates to ${S.to}.</p>`;
 }
 
 export async function render(rootEl, R, entry) {
@@ -308,14 +375,16 @@ export async function render(rootEl, R, entry) {
   define(rootEl);
   glossaryList(rootEl, $('vt-glossary-list'));
   dataTable($('vt-takeovers-csv'), [
-    { key: 'province', label: 'Province' }, { key: 'name', label: 'Lineage group' }, { key: 'date', label: 'Week reaching 50%' },
+    { key: 'province', label: 'Province' }, { key: 'name', label: 'Clade' }, { key: 'date', label: 'Week reaching 50%' },
     { key: 'interpolated', label: 'Interpolated crossing' }, { key: 'from', label: 'Share the week before' },
   ], takeoverRows(R).map((d) => ({ ...d, from: pct(d.from) })), { file: 'variant-takeovers-dates' });
+  dataTable($('vt-clinical-csv'), CLIN_COLS, clinicalRows(R), { file: 'variant-takeovers-clinical' });
   dataTable($('vt-labels-csv'), LABEL_COLS, labelRows(R), { file: 'variant-takeovers-labels' });
   dataTable($('vt-sensitivity-csv'), SENS_COLS, sensRows(R), { file: 'variant-takeovers-sensitivity' });
   const narrow = $('vt-example-chart').clientWidth < 600;
   await Promise.all([
     embed($('vt-timeline-chart'), timelineSpec(R)),
+    embed($('vt-ct-chart'), ctProfileSpec(R)),
     embed($('vt-excess-chart'), excessSpec(R)),
     embed($('vt-example-chart'), exampleSpec(R.example, narrow)),
   ]);

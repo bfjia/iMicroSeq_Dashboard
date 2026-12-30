@@ -4,7 +4,7 @@ Status: written on 2026-12-21, before any method in this analysis was scored. De
 
 ## Rationale
 
-The previous analysis ([../loess-span/README.md](../loess-span/README.md)) selected LOESS spans by cross-validated prediction error. The intended use is different: to extract wave characteristics (onset, peak date, height, duration) at each site and relate them to socioeconomic factors. The following limitations were identified on review.
+The previous analysis ([../loess-span/README.md](../loess-span/README.md)) selected LOESS spans by cross-validated prediction error. The intended use is different: to extract wave characteristics (onset, peak date, height, duration) at each site and compare them between sites. The following limitations were identified on review.
 
 1. **Criterion.** Squared error on withheld concentrations does not measure the accuracy of peak or onset dates. On the original scale it is dominated by the largest wave.
 2. **Discrimination.** The one-standard-error rule counts a span as adequate whenever the data are too noisy to reject it (median interval width 0.75).

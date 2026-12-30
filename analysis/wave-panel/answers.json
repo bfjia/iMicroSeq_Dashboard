@@ -2598,7 +2598,7 @@
    "confidence": 68,
    "why": "Penalized spline cuts error 24.79 to 19.31 (ratio 0.78, CI 0.71-0.84), beats tuned local-linear LOESS (ratio 0.92, CI 0.90-0.95); peak SD 10.8 d versus onset 33 and duration 47.",
    "against": "Error 19.31 barely beats detecting nothing (21), only 62% of true waves found, and nine series of one virus with shared-process spline tying (19.41) make the choice fragile.",
-   "unusual": "Truncating to the last year shortens durations: -28 d with the spline, -93 d with the dashboard span, so record length alone could create spurious socioeconomic contrasts. Site lag correlation -0.16 (22 pairs)."
+   "unusual": "Truncating to the last year shortens durations: -28 d with the spline, -93 d with the dashboard span, so record length alone could create spurious site contrasts. Site lag correlation -0.16 (22 pairs)."
   }
  },
  {
@@ -4543,7 +4543,7 @@
    "compare": "no",
    "confidence": 62,
    "why": "Error 14.22 vs 24.45 for the dashboard (ratio 0.58, 95% 0.50-0.69). Real waves 92% vs 64%. Peak date bias 2.5 d, SD 11.1; duration 17.6 +- 29.3, too shaky for policy users.",
-   "against": "Only 8 series: whit ties reml (ratio 0.98, 0.91-1.07). It misses 29% of waves, so a socioeconomic study would inherit gaps.",
+   "against": "Only 8 series: whit ties reml (ratio 0.98, 0.91-1.07). It misses 29% of waves, so a site comparison would inherit gaps.",
    "unusual": "On real data, half-sample disagreement is 20.4 d per wave for whit vs 18.5 for the dashboard. Site lag correlation between waves is 0.02 (11 pairs): no lasting site difference visible."
   }
  },
@@ -4684,7 +4684,7 @@
    "confidence": 60,
    "why": "Gap-weighted log spline cuts error to 14.57 from 18.06 (ratio 0.81, 0.71-0.93); on last year only 16.9 against 29.9. Peak date SD 11.4 d, onset 21.3, duration 26.5.",
    "against": "Only 9 series. It ties plain spline (ratio 1.01) and robust log LOESS (1.07, 0.99-1.16), and finds fewer waves than the dashboard (74% vs 82%).",
-   "unusual": "The recommended smoother finds no waves at the noisiest site (Guelph housing, noise 1.20) where the dashboard finds two, so a socioeconomic study could silently lose small communities."
+   "unusual": "The recommended smoother finds no waves at the noisiest site (Guelph housing, noise 1.20) where the dashboard finds two, so a site comparison could silently lose small communities."
   }
  },
  {
@@ -4826,7 +4826,7 @@
    "confidence": 62,
    "why": "Error 11.95 vs dashboard 15.43 (ratio 0.77, 0.68-0.85). Dashboard duration bias +17.7 d, onset -6.6 d; whit 0.2 and 1.7 d. Users comparing communities need unbiased peak dates (SD 9 d).",
    "against": "Log LOESS 140 d is statistically tied (ratio 0.94, 0.89-1.02); only 9 real series, and weekly sampling shifts whit onset by -4 d.",
-   "unusual": "On last-year-only records the dashboard scores 26.2, worse than detecting nothing (21); whit scores 17.4. Site lag repeatability is 0.00 to -0.24, so socioeconomic site contrasts may be noise."
+   "unusual": "On last-year-only records the dashboard scores 26.2, worse than detecting nothing (21); whit scores 17.4. Site lag repeatability is 0.00 to -0.24, so lasting site contrasts may be noise."
   }
  },
  {
@@ -4860,7 +4860,7 @@
    "scope": "one",
    "compare": "no",
    "confidence": 45,
-   "why": "Against span 0.2 the error ratio is 0.76 (0.62-0.91); false waves in noise 0.00 versus 1.63 per year. A socioeconomic study should not inherit invented waves. Robust log LOESS ties (0.98, 0.89-1.05).",
+   "why": "Against span 0.2 the error ratio is 0.76 (0.62-0.91); false waves in noise 0.00 versus 1.63 per year. A site comparison should not inherit invented waves. Robust log LOESS ties (0.98, 0.89-1.05).",
    "against": "It finds only 62% of waves, merges real ones (durations up to 161 d), and halves disagree 23.3 d versus 10.5 d for whit:3.5.",
    "unusual": "Detecting nothing scores 21; the best setups score about 18.6, so lowest error rewards missing waves. Site lags do not repeat: correlation -0.29 over only 11 pairs."
   }
