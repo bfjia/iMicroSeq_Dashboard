@@ -9,6 +9,7 @@ import { find } from '../analysis/bayes-panel/setups.mjs';
 import { REFERENCES, voteRows, argumentRows, agreeRows, agentRows, checkRows, shortSetups, setupText, markup } from '../public/js/analysis-bayes-panel.js';
 
 const R = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'public', 'analysis', 'bayes-panel', 'results.json'), 'utf8'));
+const D = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'public', 'analysis', 'bayes-panel', 'true-waves.json'), 'utf8'));
 const total = (o) => Object.values(o).reduce((a, b) => a + b, 0);
 
 test('data: 50 parts share no series', () => {
@@ -40,7 +41,7 @@ test('page: votes add up, text complete, references cited', () => {
   assert.ok(R.setups.every((s) => !/undefined|NaN/.test(setupText(s.name))) && shortSetups(R).length > 8);
   // The page's text states that no candidate met the rule.
   assert.ok(R.rule.every((r) => !r.met));
-  const html = markup(R, { ranAt: R.ranAt }) + JSON.stringify([voteRows(R), argumentRows(R), agreeRows(R), checkRows(R), agentRows(R)]);
+  const html = markup(R, D, { ranAt: R.ranAt }) + JSON.stringify([voteRows(R), argumentRows(R, D), agreeRows(R), checkRows(R), agentRows(R)]);
   assert.doesNotMatch(html, /NaN|undefined|null\b|Invalid|Infinity|\$\{/);
   for (let i = 1; i <= REFERENCES.length; i++) assert.ok(html.includes(`[${i}]`), `reference ${i} not cited`);
 });

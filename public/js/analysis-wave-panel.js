@@ -1,6 +1,6 @@
 // Wave panel analysis, page part (analysis.html?a=wave-panel). Every number comes from
-// public/analysis/wave-panel/results.json, written by analysis/wave-panel/evaluate.mjs, and short-waves.json, written by
-// short.mjs there (method: README.md).
+// public/analysis/wave-panel/results.json, written by analysis/wave-panel/evaluate.mjs, and short-waves.json and
+// true-waves.json, written by short.mjs and true-waves.mjs there (method: README.md).
 // Browser globals are only touched inside functions, so the pure helpers import fine in Node.
 import { PALETTE, SOURCE_URL } from './config.js';
 import { getJSON } from './viral.js';
@@ -59,7 +59,7 @@ export function voteRows(R) {
   });
 }
 // Minority and losing arguments, with a test of each on all data.
-export function argumentRows(R) {
+export function argumentRows(R, D) { // D: true-waves.json
   const T = R.tests, w = R.words, M = T.merge, long = setup(R, 'logwin:280:0.02:2'), half = T.half.all, stiff = setup(R, 'whit:6.5:0.02:2'), blends = voted(R).filter((s) => s.kind === 'blend'), B = T.mid.seasonal[REF];
   const seasonalLag = Object.values(T.lag.seasonal).map((l) => l.est);
   return [
@@ -71,7 +71,7 @@ export function argumentRows(R) {
     { a: 'Splines should replace LOESS.', by: `${R.tally.family.all.other}`, r: `The best spline had ${pct(1 - setup(R, STIFF).vsRef.est)} lower error than the published LOESS; at least 10% was required.`, v: 'Not supported' },
     { a: 'LOESS is better than splines.', by: `${R.tally.family.all.loess}`, r: `No LOESS setup had lower error than the best spline. The LOESS window of 280 d, the choice of ${long.votes + (setup(R, 'logwin:280:0.01:2')?.votes || 0)} agents on two parts, had an error ratio to the published LOESS of ${est(long.vsRef)} on all data.`, v: 'Not supported' },
     { a: 'Each virus needs its own setup.', by: `${R.tally.scope.all.virus}`, r: `The best setup of each virus gave no lower error overall (ratio ${estIn(R.scope.ratio)}). The largest gain was for influenza B (ratio ${estIn(R.scope.byVirus['Influenza B'])}).`, v: 'Not supported' },
-    { a: 'Smaller waves (1.5-fold) should be counted.', by: `${R.tally.fold.all['1.5']}`, r: `Sensitivity of the published LOESS rose from ${pct(setup(R, REF).sens)} to ${pct(setup(R, 'logwin:196:0.003:1.5').sens)}, but false waves outweighed the gain (error ratio ${estIn(T.fold['logwin:196:0.003:1.5'])}).`, v: 'Not supported' },
+    { a: 'Smaller waves (1.5-fold) should be counted.', by: `${R.tally.fold.all['1.5']}`, r: `Depended on what counts as a true wave (updated ${D.ranAt}). With true waves of at least 2-fold, as planned, sensitivity of the published LOESS rose from ${pct(setup(R, REF).sens)} to ${pct(setup(R, 'logwin:196:0.003:1.5').sens)}, but true waves of 1.5- to 2-fold counted as false when found, and error was higher (ratio of the 1.5-fold to the 2-fold rule ${estIn(T.fold['logwin:196:0.003:1.5'])}). With true waves of at least 1.5-fold, error was slightly lower (ratio ${estIn(D.low.all.loessLow)}).`, v: 'Not settled' },
     { a: 'An average of several smoothers is better than one.', by: `${R.tally.kind.all.blend}`, r: `The ${blends.length} averages had error ratios to the published LOESS of ${num(Math.min(...blends.map((s) => s.vsRef.est)), 2)} to ${num(Math.max(...blends.map((s) => s.vsRef.est)), 2)}; none was better than the best single spline.`, v: 'Not supported' },
     { a: 'The dashboard trend is more repeatable on observed samples.', by: `About ${w.halfDash}`, r: `Over all series, the published LOESS and the REML spline disagreed less between two halves of the samples (ratio to the dashboard trend ${estIn(half[REF].vsDash)}; and ${estIn(half[REML].vsDash)}). For SARS-CoV-2, the published LOESS and the dashboard trend were equal (ratio ${estIn(T.half[SC2][REF].vsDash)}).`, v: 'Not supported overall' },
     { a: 'Whether a site is early or late depends on the smoother.', by: `About ${w.flip}`, r: `Within parts, the repeatability of site timing often changed sign between smoothers, but it rested on few pairs of waves. Over all influenza and RSV series, the ${seasonalLag.length} smoothers tested gave similar values (${range([Math.min(...seasonalLag), Math.max(...seasonalLag)])}).`, v: 'Not supported' },
@@ -125,7 +125,7 @@ function pooledSpec(W) {
 const tile = (l, v, s) => `<article class="hero-card"><div class="hero-label">${l}</div><div class="hero-value">${v}</div><div class="analysis-tile-sub">${s}</div></article>`;
 const list = (tag, items) => `<div class="analysis-text"><${tag}>${items.map((t) => `<li>${t}</li>`).join('')}</${tag}></div>`;
 
-export function markup(R, W, entry) {
+export function markup(R, W, D, entry) {
   const wRef = W.setups.find((s) => s.name === REF), wReml = W.setups.find((s) => s.name === REML), wWhit = W.setups.find((s) => s.name === WHIT), w112 = W.setups.find((s) => s.name === 'logwin:112:0.02:2'), w84 = W.setups.find((s) => s.name === 'logwin:84:0.02:2'), few = (v) => (v < 0.01 ? 'under 1%' : pct(v));
   const N = R.counts, T = R.tests, t = R.tally, date = new Date(R.dataAsOf).toISOString().slice(0, 10), src = `${SOURCE_URL}/blob/main/analysis/wave-panel`;
   const V = voted(R), ref = setup(R, REF), dash = setup(R, DASH), best = V[0], worst = V.at(-1), M = T.merge, S = T.mid.seasonal[REF], rec = T.record;
@@ -153,11 +153,13 @@ export function markup(R, W, entry) {
     '<strong>Rationale.</strong> When several teams analyse the same data, their conclusions can differ because each makes different reasonable choices [4]. A conclusion that survives many analysts and many subsets of the data is more robust than one that does not.',
     `<strong>Data.</strong> The snapshot of ${date} with corrected inputs was used, as in the published analysis: ${N.series} series from ${N.sites} named sites, with ≥60 sampling dates over ≥365 d. They were divided into ${N.parts} parts of ${N.perPart[0]}–${N.perPart[1]} series: 7 each for influenza A, influenza B and RSV, and 29 for SARS-CoV-2. A part held one virus and neighbouring sites.`,
     '<strong>Known waves.</strong> True wave dates are unknown in real series. Each part therefore also contained simulated series at the same sampling dates: artificial waves with noise, curves of clinical test positivity, and, for SARS-CoV-2, artificial waves with noise measured at the site.',
+    '<strong>True waves.</strong> A true wave was a peak of the simulated curve, before noise was added, that rose and fell at least 2-fold and reached ≥10% of the highest level. The same rule applied in the follow-up on close waves. Smaller waves were not true waves, so that a method that reported one was charged with a false wave.',
     `<strong>Agents.</strong> All ${N.finished} agents were run with one language model (Claude Sonnet 5.6). Each was assigned a different background, from four groups of 50 (statistical methods, public health practice, professional sceptics, unrelated fields), and a unique combination of temperament and working habit. Each part was given to one agent of every group, so that the influence of the data could be separated from that of the background. The agents used one analysis program that read only their part. Their records showed no access to other files.`,
     `<strong>Completion.</strong> All ${N.finished} agents finished, and none was stopped by a safety filter. They were started in groups, with up to ${N.most} running at once. The errors that agents quoted for their own setup and for the dashboard trend were recalculated and agreed in all ${R.said.error} cases.`,
     '<strong>Setups.</strong> A setup consists of a smoother, its setting, a constant c added before the logarithm, and the smallest rise and fall that counts as a wave (prominence). The main smoothers were LOESS [1], with a window given as a number of days or as a share of the samples, and penalized splines [2], in which a penalty (λ) controls smoothness.',
     `<strong>Evaluation.</strong> Every recommended setup was scored on ${N.tested.toLocaleString('en-CA')} simulated series that no agent had seen. The outcome was wave timing error (GOSPA metric [3]): the error in peak date of each detected wave plus 21 d for each missed or false wave, per true wave. A setup was considered better if its error was ≥10% lower and the 95% CI of the ratio excluded 1, as in the published analysis. Intervals were obtained by bootstrap over sites (2,000 resamples; 500–1,000 for the tests of single arguments).`,
     '<strong>Minority arguments.</strong> The plan required that testable arguments of minority answers be tested on all data. The tests themselves were chosen after the answers had been read (post hoc).',
+    `<strong>Other definitions of a true wave (post hoc, ${D.ranAt}).</strong> The 2-fold rule for true waves favours methods that report 2-fold waves. The same simulated series were therefore scored again with true waves of at least 1.5-fold.`,
     `<a href="${src}/PLAN.md">Plan and deviations</a> · <a href="${src}/README.md">Reproduction (README)</a>`))}
   ${section('wp-votes', 'Majority and minority answers', 'Number and percentage of agents. The last column shows the result on all data, which no agent had.', `
     ${grid([['q', 'Question'], ['major', 'Majority'], ['minor', 'Minority'], ['check', 'Result on all data']], voteRows(R), ['check'])}
@@ -173,10 +175,11 @@ export function markup(R, W, entry) {
     ${grid(SETUP_COLS, shortSetups(R).map(setupRow), ['name'])}
     <div id="wp-setups-csv"></div>`)}
   ${section('wp-minority', 'Minority and losing arguments', 'Arguments against the majority or against the published method, each tested on all data.', `
-    ${grid([['a', 'Argument'], ['by', 'Raised by'], ['r', 'Result on all data'], ['v', 'Verdict']], argumentRows(R), ['r'])}
+    ${grid([['a', 'Argument'], ['by', 'Raised by'], ['r', 'Result on all data'], ['v', 'Verdict']], argumentRows(R, D), ['r'])}
     ${text(
     `<strong>Missed waves.</strong> The first argument qualifies the published recommendation. In simulated SARS-CoV-2 series, the published LOESS and the REML spline had similar sensitivity (${pct(T.silence[REF].cov)} and ${pct(T.silence[REML].cov)}) and error (${num(T.silence[REF].covError)} and ${num(T.silence[REML].covError)} d). In observed series they differed: the REML spline found ${num(M[REML].perYear, 1)} waves per year and the published LOESS ${num(M[REF].perYear, 1)}. Some of the additional waves may be false. In simulated series with noise measured at the site, the REML spline found more of the true waves (${pct(T.siteNoise[REML].sens)}, against ${pct(T.siteNoise[REF].sens)}), but ${pct(1 - T.siteNoise[REML].ppv)} of its waves were false, against ${pct(1 - T.siteNoise[REF].ppv)}. The simulated waves were 90–210 d apart, whereas the winter wave was followed by the next after 84 d. The follow-up below tests waves of that kind.`,
-    `<strong>Which waves were counted.</strong> The winter wave was chosen because it is known from clinical surveillance to have been widespread. A wave found in that period at a given site may still be a chance finding: at the average rates above, a period of ${M.days} d would contain a wave in about ${pct((M[REF].perYear * M.days) / 365.25)} (published LOESS) or ${pct((M[REML].perYear * M.days) / 365.25)} (REML spline) of series.`)}`)}
+    `<strong>Which waves were counted.</strong> The winter wave was chosen because it is known from clinical surveillance to have been widespread. A wave found in that period at a given site may still be a chance finding: at the average rates above, a period of ${M.days} d would contain a wave in about ${pct((M[REF].perYear * M.days) / 365.25)} (published LOESS) or ${pct((M[REML].perYear * M.days) / 365.25)} (REML spline) of series.`,
+    `<strong>Smallest wave to count (updated ${D.ranAt}).</strong> An earlier version of this page stated that counting 1.5-fold waves was not supported. That verdict followed partly from the 2-fold definition of a true wave. If waves of 1.2- to 2-fold were neither rewarded nor penalized, the 1.5-fold rule had an error ratio to the 2-fold rule of ${est(D.twoNeutral.all.loessLow)} with the published LOESS and ${est(D.twoNeutral.all.remlLow)} with the REML spline; with true waves of at least 1.5-fold, the ratios were ${est(D.low.all.loessLow)} and ${est(D.low.all.remlLow)}. All differences were far below 10%. Whether shallow waves should be counted is therefore a question of definition, which these simulations cannot settle. The comparison of methods did not depend on it: for SARS-CoV-2, the ratio of the REML spline to the published LOESS was ${num(D.two.covid.remlVsLoess.est, 2)} under both definitions.`)}`)}
   ${section('wp-short', 'Follow-up: short, closely spaced waves', 'Left: median viral load of the SARS-CoV-2 series by week, without smoothing. Right: share of simulated waves found, by distance between waves.', `
     <div class="analysis-pair"><div id="wp-pooled" class="analysis-chart"></div><div id="wp-distance" class="analysis-chart"></div></div>
     ${text(
@@ -207,7 +210,7 @@ export function markup(R, W, entry) {
     '<strong>Setups scored on the same sites.</strong> The evaluation used new random numbers but the same sites and sampling dates as the agents.',
     '<strong>Follow-up.</strong> The simulated close waves were modelled on one winter in Canada. The pooled curve is flatter than the curve of a single site, because sites peak on different dates, so that the replicas probably understate how often the wave can be found. The comparisons with ordinary waves and with pure noise were added after the first results.',
     '<strong>Counts of arguments.</strong> The numbers of agents that raised an argument in free text are approximate, because they were identified by words.',
-    `<strong>Multiple comparisons.</strong> ${V.length} setups and ${argumentRows(R).length} arguments were tested, and the intervals were not adjusted.`,
+    `<strong>Multiple comparisons.</strong> ${V.length} setups and ${argumentRows(R, D).length} arguments were tested, and the intervals were not adjusted.`,
   ]))}
   ${section('wp-recommend', 'Recommendations', '', list('ol', [
     `<strong>Influenza and RSV (updated ${REVIEW.date}).</strong> The published method (LOESS on the log scale, 196-day window, 2-fold waves) remains suitable, with the peak date as the primary outcome. The smaller error of the midpoint was not confirmed in a later ${reviewLink('verification')}.`,
@@ -228,8 +231,8 @@ const AGENT_COLS = [['id', 'Agent'], ['group', 'Group'], ['role', 'Background'],
 export const agentRows = (R) => R.agents.map((a) => ({ ...a, group: GROUP[a.group], setup: setupText(a.setup), said: num(a.said, 2), dashSaid: num(a.dashSaid, 2), restRef: num(a.restRef, 2), family: ANSWERS.family[1][a.family], outcome: ANSWERS.outcome[1][a.outcome], scope: ANSWERS.scope[1][a.scope], compare: ANSWERS.compare[1][a.compare] }));
 
 export async function render(rootEl, R, entry) {
-  const W = await getJSON(`analysis/${entry.id}/short-waves.json?v=${encodeURIComponent(entry.ranAt)}`);
-  rootEl.innerHTML = markup(R, W, entry);
+  const [W, D] = await Promise.all(['short-waves', 'true-waves'].map((f) => getJSON(`analysis/${entry.id}/${f}.json?v=${encodeURIComponent(entry.ranAt)}`)));
+  rootEl.innerHTML = markup(R, W, D, entry);
   const $ = (id) => rootEl.querySelector(`#${id}`);
   define(rootEl);
   glossaryList(rootEl, $('wp-glossary-list'));
