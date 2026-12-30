@@ -21,7 +21,7 @@ export const AGENTS = G.flatMap(([group, roles], g) => roles.map((role, p) => {
 export const brief = (a) => `You are analyst ${a.id}: a ${a.role}. Temperament: ${a.temper}. Working habit: ${a.habit}. Let this background decide what you examine, value and distrust. Judge from the numbers you obtain, not from what you suppose others would say.
 
 QUESTION
-Wastewater samples give noisy measurements of a virus over time. A smooth trend is drawn through them and epidemic waves are read from the trend: onset, peak date, height, duration. How should this be done, how well can each characteristic be recovered, and can sites then be compared? A later study wants to relate wave characteristics of communities to socioeconomic factors.
+Wastewater samples give noisy measurements of a virus over time. A smooth trend is drawn through them and epidemic waves are read from the trend: onset, peak date, height, duration. How should this be done, how well can each characteristic be recovered, and can sites then be compared?
 
 YOUR DATA
 Part ${a.part} of 50: a few real series of one virus, and simulated series with known waves at the same sampling dates. Nobody else's part is available to you. Your part is small, so say where chance could explain a result.

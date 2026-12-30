@@ -36,7 +36,7 @@ function groups(S, { shift, rep, own }) {
       if (e.length) out[m].push({ g: prov, late: s.late, lag: s.lag, e: mean(e), n: e.length });
     }
   });
-  // Group difference within province, sites as the unit, as a socioeconomic analysis would estimate it.
+  // Group difference within province, sites as the unit, as a site-to-site comparison would estimate it.
   return Object.fromEntries(Object.entries(out).map(([m, v]) => {
     const G = Object.values(Object.groupBy(v, (o) => o.g)).filter((q) => q.length >= 3 && new Set(q.map((o) => o.late)).size === 2), P = G.flatMap((q) => { const a = mean(q.map((o) => o.late)), b = mean(q.map((o) => o.e)), c = mean(q.map((o) => o.lag)); return q.map((o) => [o.late - a, o.e - b, o.lag - c]); });
     const xx = sum(P.map((p) => p[0] ** 2)), b = sum(P.map((p) => p[0] * p[1])) / xx, df = P.length - G.length - 1, se = Math.sqrt(sum(P.map((p) => (p[1] - b * p[0]) ** 2)) / df / xx);
