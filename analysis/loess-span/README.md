@@ -38,7 +38,7 @@ For extraction of wave characteristics (onset, peak date, duration), this analys
    - LOESS on log(*y* + *c*);
    - a Whittaker smoother (second differences, λ on a logarithmic grid);
    - a centred rolling mean.
-6. **Simulation.** 419 single-site series (SARS-CoV-2, influenza A and B, RSV; ≥100 dates) were regenerated at their observed dates with known curves: annual waves for influenza and RSV, and waves every 3–7 months for SARS-CoV-2. Multiplicative noise matched each series' log SD and lag-1 autocorrelation, with occasional spikes. Outcomes were:
+6. **Simulation.** 419 single-site series (SARS-CoV-2, influenza A and B, RSV; ≥100 dates) were regenerated at their observed dates with known curves: annual waves for influenza and RSV, and waves every 3–7 months for SARS-CoV-2. Multiplicative noise matched each series' log SD and lag-1 autocorrelation, with occasional spikes. A true peak was the highest day of the known curve within 45 d of the centre of a simulated wave, scored if it reached ≥20% of the highest peak and a sample lay within 14 d; no minimum rise or fall was required, and missed or false waves were not counted. Outcomes were:
    - peak-date error;
    - peak-height error;
    - excess error of cross-validated span selection: median 6%, 90th percentile 48%.

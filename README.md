@@ -1,9 +1,9 @@
 # iMicroSeq Dashboard
 
-Proof-of-concept dashboard for the [Canadian iMicroSeq Data Portal](https://imicroseq-dataportal.ca/): summary numbers, sampling activity, a site map, a sample explorer, wastewater viral-load trends, and data quality checks for data stewards.
+Proof-of-concept dashboard for the [Canadian iMicroSeq Data Portal](https://imicroseq-dataportal.ca/): summary numbers, sampling activity, a site map, a sample explorer, wastewater viral-load trends, and data quality checks for data stewards. It also holds [analyses](analysis/) of how best to smooth viral loads and date epidemic waves, shown at `/analysis`.
 
 - **Staging:** [imicroseq-dashboard.bfjia.net](https://imicroseq-dashboard.bfjia.net) (this repo)
-- **Production:** [dashboard.imicroseq-dataportal.ca](https://dashboard.imicroseq-dataportal.ca) (production repo, after cutover)
+- **Production:** [dashboard.imicroseq-dataportal.ca](https://dashboard.imicroseq-dataportal.ca) (separate production repo)
 
 ## How it works
 
@@ -20,6 +20,7 @@ Workers Builds (push to main, Mon + Thu) ── build viral data ──► wrang
 
 | You want to… | Read |
 |---|---|
+| Take over or continue the project: current state, decisions, analyses, open items | [docs/HANDOVER.md](docs/HANDOVER.md) |
 | Set up, run, publish, use or look after the site (no development background needed) | [docs/SOP.md](docs/SOP.md) |
 | Understand the code, data flow and data rules | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | Change a label, field, colour or threshold | `public/js/config.js` (see [docs/SOP.md](docs/SOP.md), "Common changes") |

@@ -1,7 +1,9 @@
 // Bayes panel analysis, page part (analysis.html?a=bayes-panel). Every number comes from
-// public/analysis/bayes-panel/results.json, written by analysis/bayes-panel/evaluate.mjs (method: README.md).
+// public/analysis/bayes-panel/results.json, written by analysis/bayes-panel/evaluate.mjs, and true-waves.json, written by
+// analysis/wave-panel/true-waves.mjs (method: README.md).
 // Browser globals are only touched inside functions, so the pure helpers import fine in Node.
 import { PALETTE, SOURCE_URL } from './config.js';
+import { getJSON } from './viral.js';
 import { embed, dataTable } from './charts.js';
 import { define, glossaryList, howTo } from './glossary.js';
 import { num, pct, range, esc, section, text } from './analysis-wave-characteristics.js';
@@ -63,7 +65,7 @@ export function voteRows(R) {
   });
 }
 // Minority and losing arguments, with a test of each on all data. Counts of free text are approximate.
-export function argumentRows(R) {
+export function argumentRows(R, D) { // D: true-waves.json
   const C = R.checks, s = (n) => setup(R, n), T = R.trust, best = s(R.top), about = (re) => `About ${said(R, re)} agents`;
   return [
     { a: 'A Bayesian method should replace the REML spline now.', by: `${R.tally.bayes.all.yes} agents (the largest group, but nearly equal to those who saw no clear difference)`, r: `None of the five candidates met the criterion of ≥10% lower error. The best had ${pct(1 - best.vsReml.est)} lower error (ratio ${estIn(best.vsReml)}).`, v: 'Not supported' },
@@ -74,7 +76,7 @@ export function argumentRows(R) {
     { a: 'Neighbours add nothing.', by: `Part of the same ${R.tally.neighbours.all.no} agents`, r: `At the same probability threshold (0.6), neighbours reduced the error on regional waves from ${num(s('avg:0.6:30:2').regional)} to ${num(s('near:0.6:0.8:2').regional)} d. The gain remained when 40% of waves were not shared (ratio to the REML spline ${estIn(C[NEAR].shared['0.4'].vsReml)}). On series without simulated neighbours, the two models are identical by design.`, v: 'Not supported' },
     { a: 'Bayesian methods find waves in pure noise.', by: about(/noise/i), r: `False waves per year in series of noise only: ${num(C[NEAR].noise, 2)} at p ≥ 0.5 and ${num(C['near:0.6:0.8:2'].noise, 2)} at p ≥ 0.6, against ${num(C[REML].noise, 2)} with the REML spline and ${num(C[LOESS].noise, 2)} with the 196-day LOESS.`, v: 'Supported, small effect' },
     { a: 'The score rewards silence: a method that reports nothing scores 21 d.', by: about(/silence|nothing scores|reporting nothing|flatters|hides detection/i), r: `When missed and false waves were given twice the penalty, the ratio of the most recommended setup to the REML spline was ${est(best.vsRemlDouble)}, against ${num(best.vsReml.est, 2)}. The conclusion did not change.`, v: 'Not supported' },
-    { a: 'The definition of a wave matters more than the method.', by: about(/fold/i), r: `Requiring a 1.5-fold or 3-fold instead of a 2-fold rise changed the error of the REML spline by a ratio of ${estIn(s('reml:3:0.02:1.5').vsReml)} and ${estIn(s('reml:3:0.02:3').vsReml)}. Neither improved it. The probability threshold mattered more: the error of the neighbour model was ${num(s('near:0.3:0.8:2').error)} d at p ≥ 0.3 and ${num(s('near:0.7:0.8:2').error)} d at p ≥ 0.7.`, v: 'Partly supported' },
+    { a: 'The definition of a wave matters more than the method.', by: about(/fold/i), r: `Depended on what counts as a true wave (updated ${D.ranAt}). With true waves of at least 2-fold, as planned, requiring a 1.5-fold or 3-fold instead of a 2-fold rise changed the error of the REML spline by a ratio of ${estIn(s('reml:3:0.02:1.5').vsReml)} and ${estIn(s('reml:3:0.02:3').vsReml)}. Neither improved it. With true waves of at least 1.5-fold (post hoc), the 1.5-fold rule had slightly lower error than the 2-fold rule (ratio ${estIn(D.low.all.remlLow)}). Under the planned definition, the probability threshold mattered more: the error of the neighbour model was ${num(s('near:0.3:0.8:2').error)} d at p ≥ 0.3 and ${num(s('near:0.7:0.8:2').error)} d at p ≥ 0.7.`, v: 'Not settled for the smallest rise; threshold supported' },
     { a: 'Growth rates are the most valuable part.', by: `${R.tally.value.all.growth} agents`, r: `Models with the growth prior predicted hidden samples better (error ratio of the growth model to the REML spline ${estIn(C[GROW].predict.vsReml)}) and found the winter wave most often in replicas. Alone, however, the growth model had higher wave timing error (ratio ${estIn(s(GROW).vsReml)}).`, v: 'Partly supported' },
   ];
 }
@@ -120,7 +122,7 @@ function distanceSpec(R) {
 const tile = (l, v, s) => `<article class="hero-card"><div class="hero-label">${l}</div><div class="hero-value">${v}</div><div class="analysis-tile-sub">${s}</div></article>`;
 const list = (tag, items) => `<div class="analysis-text"><${tag}>${items.map((t) => `<li>${t}</li>`).join('')}</${tag}></div>`;
 
-export function markup(R, entry) {
+export function markup(R, D, entry) {
   const N = R.counts, t = R.tally, C = R.checks, date = new Date(R.dataAsOf).toISOString().slice(0, 10), src = `${SOURCE_URL}/blob/main/analysis/bayes-panel`;
   const V = voted(R), reml = setup(R, REML), loess = setup(R, LOESS), best = setup(R, R.top), rule = (n) => R.rule.find((r) => r.name === n), top = rule(R.top), T = R.trust.near, P6 = C['near:0.6:0.8:2'];
   const span = (k) => `${num(Math.min(...R.agents.map((a) => a[k])), 2)} to ${num(Math.max(...R.agents.map((a) => a[k])), 2)}`;
@@ -148,6 +150,7 @@ export function markup(R, entry) {
     '<strong>Bayesian models.</strong> A Bayesian framework has been applied to SARS-CoV-2 in wastewater from Canadian sites before [1]. Each model used here produced 100 draws, that is, 100 possible true curves consistent with the samples. The <em>growth model</em> assumes that the viral load rises or falls at a steady growth rate, which changes about every 30 days; it tolerates outliers and treats values below the detection limit as unknown low values. It was computed on a grid of possible levels and rates [2]. The <em>Bayesian spline</em> uses many plausible penalties instead of one estimate, with a prior centred on log10 λ = 3.5. The <em>average</em> combines the draws of both. The <em>neighbour model</em> is the average with one addition: the prior for the growth rate on each date is taken mainly (80%) from up to eight neighbouring sites.',
     '<strong>Probability of a wave.</strong> The probability p of a wave is the share of draws with a peak, at least 2-fold above its surroundings, within the same 42 days. A setup consists of a method, its setting and a threshold: p ≥ 0.6 means that waves with a probability of at least 60% are reported. The 90% interval of the peak date contains the middle 90% of the peaks.',
     `<strong>Data.</strong> The ${N.series} SARS-CoV-2 series of the previous analysis (snapshot of ${date}) were divided into ${N.parts} parts of ${N.perPart[0]}–${N.perPart[1]} series from neighbouring sites. True wave dates are unknown in observed series. Series with known waves were therefore simulated at the same sampling dates, in three groups: ordinary waves, close waves (70–100 d apart), and regional waves, of which 90% were shared between sites and 10% were not. The models were developed on separate simulated series.`,
+    `<strong>True waves.</strong> A true wave was a peak of the simulated curve, before noise was added, that rose and fell at least 2-fold and reached ≥10% of the highest level. In ordinary and close series, a smaller wave counted as false if it was reported; in regional series, waves of 1.2- to 2-fold were neither rewarded nor penalized. Because the 2-fold rule favours methods that report 2-fold waves, the REML spline and the LOESS were scored again with true waves of at least 1.5-fold (post hoc, ${D.ranAt}). The ratio of the spline to the LOESS was similar under both definitions (${num(D.two.all.remlVsLoess.est, 2)} and ${num(D.low.all.remlVsLoess.est, 2)}). The Bayesian models were not scored again.`,
     `<strong>Agents.</strong> Different analysts can reach different conclusions from the same data [5]. All ${N.finished} agents were run with one language model (Claude Sonnet 5.6), each with its own background from one of four groups of 50 (statistical methods, public health practice, professional sceptics, unrelated fields) and its own combination of temperament and working habit. Each part was given to one agent of every group. The agents were not told the earlier conclusions, and were asked to consider Bayesian and other methods without preference. All finished, with up to ${N.most} running at once, and their records showed no access to other files.`,
     `<strong>Evaluation.</strong> The outcome was wave timing error (GOSPA metric [4]): the error in peak date of each detected wave plus 21 d for each missed or false wave, per true wave, averaged over the three groups. A Bayesian method was to replace the REML spline if its error was ≥10% lower, the 95% CI of the ratio excluded 1, and it was not worse in any group. The candidates were the four models at p ≥ 0.5 and the setup recommended most often. Intervals were obtained by bootstrap over sites (2,000 resamples; 300–1,000 for the further checks).`,
     '<strong>Minority arguments.</strong> Testable arguments of the agents were tested on all data. These tests were chosen after the answers had been read (post hoc).',
@@ -175,7 +178,7 @@ export function markup(R, entry) {
     ${text(
     `<strong>Winter 2021–22 wave.</strong> This wave, when the Omicron variant spread, was missed at many sites by the 196-day LOESS. In simulated replicas that contained the wave, the neighbour model at p ≥ 0.5 found it more often than the REML spline (difference ${points(C[NEAR].winter.diffPresent)}). In observed series the difference was smaller (${points(C[NEAR].winter.diff)}). In replicas without the wave, it was reported in ${few(C[NEAR].winter.absent)}.`,
     `<strong>Repeatability and prediction.</strong> When the observed samples were divided into two halves, the wave dates of the neighbour model differed less between the halves than those of the REML spline (ratio ${estIn(C[NEAR].half.vsReml)}). Part of this is expected, because both halves used the same neighbours. The average model, without neighbours, also differed less (${estIn(C[AVG].half.vsReml)}). Hidden samples were predicted with ${pct(1 - C[NEAR].predict.vsReml.est)} lower error.`)}`)}
-  ${section('bp-minority', 'Minority and losing arguments', 'Arguments against the majority, or on which the agents were divided, each tested on all data.', grid([['a', 'Argument'], ['by', 'Raised by'], ['r', 'Result on all data'], ['v', 'Verdict']], argumentRows(R), ['r']))}
+  ${section('bp-minority', 'Minority and losing arguments', 'Arguments against the majority, or on which the agents were divided, each tested on all data.', grid([['a', 'Argument'], ['by', 'Raised by'], ['r', 'Result on all data'], ['v', 'Verdict']], argumentRows(R, D), ['r']))}
   ${section('bp-agree', 'Influence of the data and of the background', 'Percentage of pairs of agents that gave the same answer.', `
     ${grid([['q', 'Question'], ['part', 'Same part of the data'], ['group', 'Same background group'], ['all', 'All pairs'], ['pPart', 'P, part'], ['pGroup', 'P, background']], agreeRows(R))}
     ${text(`Agents with the same data agreed far more often than others; agents with a similar background did not. Whether an agent recommended a change therefore depended mainly on which sites it had seen. P values were obtained by reassigning the answers at random 5,000 times. The previous analysis with ${N.finished} agents gave the same result.`)}`)}
@@ -205,7 +208,8 @@ const AGENT_COLS = [['id', 'Agent'], ['group', 'Group'], ['role', 'Background'],
 export const agentRows = (R) => R.agents.map((a) => ({ ...a, group: GROUP[a.group], setup: setupText(a.setup), said: num(a.said, 2), remlSaid: num(a.remlSaid, 2), restRef: num(a.restRef, 2), ...Object.fromEntries(['bayes', 'value', 'neighbours', 'close', 'counts'].map((k) => [k, ANSWERS[k][1][a[k]]])) }));
 
 export async function render(rootEl, R, entry) {
-  rootEl.innerHTML = markup(R, entry);
+  const D = await getJSON(`analysis/${entry.id}/true-waves.json?v=${encodeURIComponent(entry.ranAt)}`);
+  rootEl.innerHTML = markup(R, D, entry);
   const $ = (id) => rootEl.querySelector(`#${id}`);
   define(rootEl);
   glossaryList(rootEl, $('bp-glossary-list'));

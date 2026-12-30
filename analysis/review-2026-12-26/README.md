@@ -40,7 +40,7 @@ Reviewed: [LOESS span](../loess-span/README.md), [wave characteristics](../wave-
 8. **Agent records** ([votes.mjs](votes.mjs)). The answers of all agents were counted again, and commands flagged as possible access to results were read.
 9. **Texts and sources.** Numbers in the texts were compared with the result files, references were looked up, and dates of plans were compared with those of results in the version history.
 
-The primary outcome is that of the analyses: wave timing error, the error in peak date plus 21 d for each missed or false wave, per true wave. A method that reports no waves scores 21 d. Ratios below 1 favour the first method. Intervals are 95% bootstrap intervals over sites. All checks were designed during this review and are exploratory.
+The primary outcome is that of the analyses: wave timing error, the error in peak date plus 21 d for each missed or false wave, per true wave. A method that reports no waves scores 21 d. In the new simulations of steps 3 and 4, a true wave was a peak of the simulated curve before noise was added, with a rise and fall of at least 2-fold and ≥10% of the highest level; waves of 1.2- to 2-fold were neither rewarded nor penalized. Ratios below 1 favour the first method. Intervals are 95% bootstrap intervals over sites. All checks were designed during this review and are exploratory.
 
 ## Results
 
@@ -123,6 +123,20 @@ The first two concern recommendations. The others change no conclusion.
 | LOESS span, PEAKS.md | Leads of 14–21 d for SARS-CoV-2 in Ottawa [8] | The figure refers to influenza A and is cited in reference 7. "About 3 weeks ahead" rests on it |
 | LOESS span, PLAN.md | No deviation "changed a pre-specified setting" | Deviation 5 changed the primary outcome of the clinical comparison (disclosed in PEAKS.md) |
 | SARS-CoV-2 waves, robustness scripts 76 and 84 | – | Do not run as committed, because their import paths are broken. With repaired paths, results were close to those published |
+
+### Definition of a true wave (added on 2026-12-30)
+
+This verification reused the definitions of a true wave without examining them. They differ:
+
+| Analysis | True wave | Smaller waves, if reported |
+|---|---|---|
+| LOESS span | Highest day within 45 d of the centre of a simulated wave, ≥20% of the highest peak; no minimum rise or fall | Not counted |
+| Wave characteristics, wave panel | Rise and fall of ≥2-fold, ≥10% of the highest level | False |
+| SARS-CoV-2 waves | ≥1.5-fold, ≥10% | 1.2- to 1.5-fold neutral |
+| Bayes panel, evolution | ≥2-fold, ≥10% | False; 1.2- to 2-fold neutral in regional series |
+| This verification | ≥2-fold, ≥10% | 1.2- to 2-fold neutral |
+
+Sensitivity and PPV should therefore not be compared between analyses. One published verdict depended on the definition: the wave panel and the Bayes panel had judged a 1.5-fold rule against true waves of at least 2-fold. With true waves of at least 1.5-fold, the 1.5-fold rule had slightly lower error instead of higher ([true-waves.mjs](../wave-panel/true-waves.mjs)). Both pages were corrected on 2026-12-30. The recommendations did not change.
 
 ### Claims that cannot be settled
 

@@ -38,11 +38,11 @@ function artificial(a, b, r, dist, up, down, base, sd) {
   return (t) => w.reduce((v, [c, h, g, d]) => v + (h * (g + d)) / (d * Math.exp(Math.min(500, -g * (t - c))) + g * Math.exp(Math.min(500, d * (t - c)))), base);
 }
 // Simulated series of one site: O1-O3 ordinary waves, W2-W3 close waves, W1/W0 replica with and without the winter wave,
-// D70-D180 waves at one distance. -> [{ set, x, y, truth }]
-export function simulated({ D, S, curves }, i, stream, reps, sets = null) {
+// D70-D180 waves at one distance. fold: smallest rise and fall of a true wave (others only in ../wave-panel/true-waves.mjs). -> [{ set, x, y, truth }]
+export function simulated({ D, S, curves }, i, stream, reps, sets = null, fold = 2) {
   const s = S[i], out = [], want = (q) => !sets || sets.includes(q), noise = siteNoise(s), pm = D.pm.get(s.id), P = curves.W1;
-  const add = (set, x, y, f) => out.push({ set, x, y, truth: waves(Float64Array.from(daily(x[0], x.at(-1)), f), x[0], 2) });
-  if (want('O1')) for (const o of sims(D, D.sites.indexOf(s), reps, stream)) out.push({ ...o, set: o.set.replace('S', 'O') });
+  const add = (set, x, y, f) => out.push({ set, x, y, truth: waves(Float64Array.from(daily(x[0], x.at(-1)), f), x[0], fold) });
+  if (want('O1')) for (const o of sims(D, D.sites.indexOf(s), reps, stream, fold)) out.push({ ...o, set: o.set.replace('S', 'O') });
   for (let rep = 0; rep < reps; rep++) {
     const at = (q) => rng(SEED + 1e8 * stream + 1e5 * q + 100 * i + rep), x = s.x.filter((t) => t >= P[0][0] + 15 && t <= P.at(-1)[0] - 15);
     if (want('W1') && x.length >= 60 && x.at(-1) - x[0] >= 365) for (const set of ['W1', 'W0']) { const r = at(1), lag = 5 * gauss(r), f0 = line(curves[set]), f = (t) => f0(t - lag); add(set, x, observe(x, f, noise, r), f); }

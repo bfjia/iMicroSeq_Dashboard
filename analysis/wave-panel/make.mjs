@@ -35,14 +35,14 @@ export function split(sites) {
   return out;
 }
 
-// stream: 0 = given to the agents, 1 = kept back for the evaluation.
-export function sims(D, i, reps, stream) {
+// stream: 0 = given to the agents, 1 = kept back for the evaluation. fold: smallest rise and fall of a true wave (others only in true-waves.mjs).
+export function sims(D, i, reps, stream, fold = 2) {
   const s = D.sites[i], C = { curves: D.curves, pmmov: D.pm.get(s.id), noise: siteNoise(s) }, out = [];
   SETS.forEach((set, q) => {
     for (let rep = 0; rep < reps; rep++) {
       const sim = simulate(set, s, C, rng(SEED + 7e6 * stream + 1000 * i + 100 * q + rep));
       if (!sim) break;
-      out.push({ set, x: sim.x, y: sim.y, truth: waves(daily(sim.x[0], sim.x.at(-1)).map(sim.truth), sim.x[0], 2) });
+      out.push({ set, x: sim.x, y: sim.y, truth: waves(daily(sim.x[0], sim.x.at(-1)).map(sim.truth), sim.x[0], fold) });
     }
   });
   return out;

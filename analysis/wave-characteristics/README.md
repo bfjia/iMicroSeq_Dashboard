@@ -8,7 +8,7 @@ Plan and deviations: [PLAN.md](PLAN.md). Results page: `/analysis`. All figures 
 
 **Objective.** To assess whether LOESS and its default spans recover the onset, peak date, height and duration of epidemic waves accurately, and comparably between sites.
 
-**Methods.** Ten smoothers were tuned on simulated series with known waves at 103 sites and evaluated at 117 other sites (4,480 simulated series; SARS-CoV-2, influenza A, influenza B, RSV). The primary outcome was wave timing error (GOSPA metric, cut-off 42 d): the absolute peak-date error of matched waves plus 21 d per missed or false wave, per true wave. Repeatability, a negative control (PMMoV) and agreement with clinical peaks were assessed in observed series. A further 71 methods were screened by automated agents ([swarm/](swarm/)).
+**Methods.** Ten smoothers were tuned on simulated series with known waves at 103 sites and evaluated at 117 other sites (4,480 simulated series; SARS-CoV-2, influenza A, influenza B, RSV). The primary outcome was wave timing error (GOSPA metric, cut-off 42 d): the absolute peak-date error of matched waves plus 21 d per missed or false wave, per true wave. A true wave was a peak of the simulated curve before noise was added, with a rise and fall of at least 2-fold and ≥10% of the highest point; smaller waves counted as false if reported. Repeatability, a negative control (PMMoV) and agreement with clinical peaks were assessed in observed series. A further 71 methods were screened by automated agents ([swarm/](swarm/)).
 
 **Results.**
 

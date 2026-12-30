@@ -49,4 +49,5 @@ All recorded on 2026-12-25, after the agents had finished.
 3. **Tests of minority arguments.** The plan required these tests but could not name them before the arguments were known. All were therefore chosen after the answers had been read. The comparison of midpoint and peak date between halves of the observed samples, and the interval of the difference between setups in the winter 2021–22 wave, were added after the first evaluation.
 4. **Dashboard with 3-fold waves.** The published analysis scored the dashboard's trend with 3-fold waves, the agents' tool with 2-fold waves. Both are reported.
 5. **One setup per virus.** The setups for this comparison were chosen on the agents' simulated series and scored on the kept-back series, which the plan had not specified.
+6. **Definition of a true wave (added on 2026-12-30).** The plan took the 2-fold definition of the published analysis without stating it. The verdict on 1.5-fold waves depended on it, so the kept-back series were scored again with other definitions ([true-waves.mjs](true-waves.mjs)), and the verdict was changed from "not supported" to "not settled".
 

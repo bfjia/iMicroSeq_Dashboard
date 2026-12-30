@@ -18,6 +18,7 @@ export const TERMS = [
   ['Trough', /\btroughs?\b/i, 'The low point of the trend between two waves.'],
   ['Onset', /\bonsets?\b/i, 'The start of a wave: here, the date on which the trend had completed half of its rise from the trough before the wave to the peak.'],
   ['Local maximum', /\blocal maxim(?:um|a)\b/i, 'A date at which the trend is higher than just before and just after it: a hilltop, whether large or small.'],
+  ['True wave', /\btrue waves?\b/i, 'A wave in the simulated curve before noise is added, so that its date is known exactly. How large a rise and fall must be to count differs between analyses, so shares of waves found should not be compared between them. In observed series the true waves are unknown.'],
   ['Wave timing error', /\bwave timing error\b/i, 'The main score of this analysis, in days per true wave. It adds the error in peak date of each wave found to a fixed penalty for each wave that was missed or falsely detected. Lower is better.'],
   ['GOSPA', /\bGOSPA\b/, 'Generalized optimal sub-pattern assignment: a score developed for tracking objects by radar. It pairs detected with true objects, then adds up the distances between pairs and a penalty for each object without a partner.'],
   ['Sensitivity', /\bsensitivity\b(?! analys)/i, 'The share of true waves that were detected.'],

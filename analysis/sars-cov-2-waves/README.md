@@ -8,7 +8,7 @@ Plan, decision rule and deviations: [PLAN.md](PLAN.md). Results page: `/analysis
 
 **Objective.** To determine whether SARS-CoV-2 requires its own method, and whether the smoother, the wave definition or data from neighbouring sites matters most.
 
-**Methods.** Regions of sites with known waves were simulated at the observed sampling dates. Automated agents wrote and tuned 61 methods. The 37 that had lower error than a LOESS retuned for SARS-CoV-2 on two sets of tuning sites were scored at 108 evaluation sites (2,270 simulated series) against five pre-specified criteria.
+**Methods.** Regions of sites with known waves were simulated at the observed sampling dates. A true wave rose and fell at least 1.5-fold and reached ≥10% of the highest level; waves of 1.2- to 1.5-fold were neither rewarded nor penalized. Automated agents wrote and tuned 61 methods. The 37 that had lower error than a LOESS retuned for SARS-CoV-2 on two sets of tuning sites were scored at 108 evaluation sites (2,270 simulated series) against five pre-specified criteria.
 
 **Results.**
 
